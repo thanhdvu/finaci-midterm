@@ -1,10 +1,12 @@
-// Widget coverage for the Finaci prototype. Loaders are fixtures; no server is used.
+// 위젯 테스트 — 가짜 API(FakeApi)를 쓰므로 서버·인터넷 없이 실행된다.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mid_project_template/api.dart';
+import 'package:mid_project_template/main.dart';
 import 'package:mid_project_template/models.dart';
-import 'package:mid_project_template/screens/a_list_screen.dart';
+import 'package:mid_project_template/planner_store.dart';
 
 const _snapshot = OutlookSnapshot(
   id: 1,
@@ -18,23 +20,8 @@ const _snapshot = OutlookSnapshot(
   actualTimeline: [
     BalancePoint(label: '10/28', amount: 1615000, barHeight: 86),
   ],
-  forecastTimeline: [
-    BalancePoint(label: '오늘', amount: 1615000, barHeight: 52),
-    BalancePoint(label: '02/28', amount: 3135000, barHeight: 100),
-  ],
-  upcomingPayments: [
-    PlannedPayment(
-      id: 1,
-      date: '2026-11-05',
-      name: '원격 급여',
-      category: '급여',
-      amount: 7000000,
-      currency: 'VND',
-      type: 'income',
-      source: '반복 예정 항목',
-      visibleIn: [],
-    ),
-  ],
+  forecastTimeline: [],
+  upcomingPayments: [],
   goal: SavingsGoal(
     name: '다음 학기 등록금',
     savedAmount: 1200000,
@@ -45,7 +32,7 @@ const _snapshot = OutlookSnapshot(
   ),
 );
 
-const _payments = [
+const _seedPayments = [
   PlannedPayment(
     id: 1,
     date: '2026-11-05',
@@ -55,7 +42,6 @@ const _payments = [
     currency: 'VND',
     type: 'income',
     source: '반복 예정 항목',
-    visibleIn: ['30일', '목표일까지'],
   ),
   PlannedPayment(
     id: 2,
@@ -66,17 +52,59 @@ const _payments = [
     currency: 'KRW',
     type: 'expense',
     source: '반복 예정 항목',
-    visibleIn: ['30일', '목표일까지'],
+  ),
+  PlannedPayment(
+    id: 3,
+    date: '2027-02-25',
+    name: '아르바이트 급여',
+    category: '급여',
+    amount: 380000,
+    currency: 'KRW',
+    type: 'income',
+    source: '반복 예정 항목',
   ),
 ];
 
-Future<List<OutlookSnapshot>> _outlook() async => const [_snapshot];
-Future<ScheduleData> _schedule() async =>
-    const ScheduleData(payments: _payments, outlook: _snapshot);
+class FakeApi extends PlannerApi {
+  FakeApi({this.outlookLoader, this.ratesError = false});
 
-Widget _app({OutlookLoader load = _outlook}) => MaterialApp(
-  home: ListScreen(load: load, scheduleLoad: _schedule),
-);
+  Future<List<OutlookSnapshot>> Function()? outlookLoader;
+  final bool ratesError;
+  final List<PaymentDraft> posted = [];
+  final List<PlannedPayment> stored = [..._seedPayments];
+
+  @override
+  Future<List<OutlookSnapshot>> fetchOutlook() =>
+      outlookLoader?.call() ?? Future.value(const [_snapshot]);
+
+  @override
+  Future<List<PlannedPayment>> fetchPlannedPayments() async => [...stored];
+
+  @override
+  Future<DemoAssumptions> fetchAssumptions() async => DemoAssumptions.fallback;
+
+  @override
+  Future<PlannedPayment> createPlannedPayment(PaymentDraft draft) async {
+    posted.add(draft);
+    final saved = PlannedPayment.fromJson({
+      ...draft.toJson(),
+      'id': stored.length + 100,
+    })!;
+    stored.add(saved);
+    return saved;
+  }
+
+  @override
+  Future<ReferenceRates> fetchReferenceRates(String base) async {
+    if (ratesError) throw const ApiException('참고 환율을 받지 못했습니다.');
+    return ReferenceRates(
+      base: base,
+      rates: const {'KRW': 1, 'VND': 20, 'USD': 0.00075},
+      updatedAt: 'Mon, 07 Dec 2026 00:02:31 +0000',
+      provider: 'test',
+    );
+  }
+}
 
 void _setSize(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -84,81 +112,141 @@ void _setSize(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
+Future<void> _tapText(WidgetTester tester, String text) async {
+  final finder = find.text(text).last;
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('A는 loading, error/retry, empty, data 상태를 보여 준다', (tester) async {
-    _setSize(tester, const Size(400, 900));
+  testWidgets('① 홈: 로딩 → 오류/다시 시도 → 계산한 예상 잔액', (tester) async {
+    _setSize(tester, const Size(430, 1000));
     final first = Completer<List<OutlookSnapshot>>();
     var calls = 0;
-    await tester.pumpWidget(
-      _app(
-        load: () =>
-            ++calls == 1 ? first.future : Future.value(const [_snapshot]),
-      ),
+    final api = FakeApi(
+      outlookLoader: () =>
+          ++calls == 1 ? first.future : Future.value(const [_snapshot]),
     );
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    first.completeError(Exception('test error'));
+    first.completeError(const ApiException('test error'));
     await tester.pumpAndSettle();
     expect(find.text('현금흐름을 불러오지 못했습니다.'), findsOneWidget);
+
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
     expect(find.text('내 현금흐름'), findsOneWidget);
+    // 1,615,000 + 350,000 − 375,000 + 380,000 = 1,970,000 (앱이 계산)
+    expect(find.text('₩1,970,000'), findsWidgets);
     expect(calls, 2);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ListScreen(
-          key: const ValueKey('empty'),
-          load: () async => const [],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('표시할 현금흐름 예시가 없습니다.'), findsOneWidget);
   });
 
-  testWidgets('A → B 기간/필터 탭 → C 급여 지연 예시', (tester) async {
-    _setSize(tester, const Size(430, 900));
-    await tester.pumpWidget(_app());
+  testWidgets('① 홈: 데이터가 비면 빈 상태 안내', (tester) async {
+    _setSize(tester, const Size(430, 1000));
+    final api = FakeApi(outlookLoader: () async => const []);
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
     await tester.pumpAndSettle();
-    expect(find.text('내 현금흐름'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('일정 자세히 보기'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('일정 자세히 보기'));
-    await tester.pumpAndSettle();
-    expect(find.text('현금흐름 일정'), findsOneWidget);
-    expect(find.text('목표일까지의 예정 흐름'), findsOneWidget);
-    expect(find.text('월세'), findsOneWidget);
-
-    await tester.tap(find.text('7일'));
-    await tester.pumpAndSettle();
-    expect(find.text('월세'), findsNothing);
-    expect(find.text('이 기간에는 해당 유형의 항목이 없습니다.'), findsOneWidget);
-
-    await tester.tap(find.text('30일'));
-    await tester.pumpAndSettle();
-    expect(find.text('원격 급여'), findsOneWidget);
-    await tester.tap(find.text('수입'));
-    await tester.pumpAndSettle();
-    expect(find.text('월세'), findsNothing);
-    expect(find.text('원격 급여'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('급여 지연 상황 비교 · 예시'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('급여 지연 상황 비교 · 예시'));
-    await tester.pumpAndSettle();
-    expect(find.text('급여 지연 상황 비교'), findsOneWidget);
-    expect(find.text('₩2,755,000'), findsOneWidget);
-    expect(find.textContaining('지연 시 3월 4일'), findsOneWidget);
+    expect(find.textContaining('표시할 현금흐름이 없습니다.'), findsOneWidget);
   });
 
-  testWidgets('넓은 화면에서도 A가 표시된다', (tester) async {
-    _setSize(tester, const Size(1024, 768));
-    await tester.pumpWidget(_app());
+  testWidgets('② 등록: 잘못된 입력은 오류를 보여 주고 POST하지 않는다', (tester) async {
+    _setSize(tester, const Size(430, 1200));
+    final api = FakeApi();
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
+    await tester.pumpAndSettle();
+
+    await _tapText(tester, '예정 항목 등록');
+    expect(find.text('저장'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, '금액'), '0');
+    await _tapText(tester, '저장');
+
+    expect(find.text('수입인지 지출인지 선택해 주세요.'), findsOneWidget);
+    expect(find.text('항목 이름을 입력해 주세요.'), findsOneWidget);
+    expect(find.text('0보다 큰 금액을 입력해 주세요.'), findsOneWidget);
+    expect(find.text('통화를 골라 주세요.'), findsOneWidget);
+    expect(find.text('예정일을 선택해 주세요.'), findsOneWidget);
+    expect(api.posted, isEmpty);
+  });
+
+  testWidgets('② 한 번 등록 → ③ 목록과 ④ 전망에 같은 항목이 보인다', (tester) async {
+    _setSize(tester, const Size(430, 1400));
+    final api = FakeApi();
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
+    await tester.pumpAndSettle();
+
+    await _tapText(tester, '예정 항목 등록');
+    await _tapText(tester, '수입');
+    await tester.enterText(find.widgetWithText(TextFormField, '항목 이름'), '장학금');
+    await tester.enterText(find.widgetWithText(TextFormField, '금액'), '200000');
+    await tester.tap(find.text('통화'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('KRW').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('분류'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('장학금').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextFormField, '예정일'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('30')); // 2026-10-30
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    await _tapText(tester, '저장');
+
+    expect(api.posted.single.name, '장학금');
+    expect(api.posted.single.date, '2026-10-30');
+    expect(find.textContaining('저장했어요'), findsOneWidget);
+    // 홈 예상 잔액이 바로 바뀐다: 1,970,000 + 200,000
+    expect(find.text('₩2,170,000'), findsWidgets);
+
+    await _tapText(tester, '목록 보기');
+    expect(find.text('장학금'), findsOneWidget);
+    expect(find.text('방금 등록'), findsOneWidget);
+
+    await _tapText(tester, '장학금');
+    expect(find.text('목표일 전망'), findsOneWidget);
+    expect(find.text('장학금'), findsOneWidget);
+    expect(find.text('₩2,170,000'), findsWidgets);
+  });
+
+  testWidgets('④ 환율 API가 실패해도 원래 금액과 전망은 남는다', (tester) async {
+    _setSize(tester, const Size(430, 2200));
+    final api = FakeApi(ratesError: true);
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
+    await tester.pumpAndSettle();
+    await _tapText(tester, '목표일 전망 근거 보기');
+
+    expect(find.textContaining('참고 환율을 받지 못했습니다.'), findsOneWidget);
+    expect(find.text('환율 다시 받기'), findsOneWidget);
+    expect(find.text('+₫7,000,000'), findsOneWidget); // 원래 통화 금액
+    expect(find.text('₩1,970,000'), findsWidgets); // 고정 환율 전망
+    expect(find.textContaining('현재 잔액 참고 환산'), findsNothing);
+  });
+
+  testWidgets('⑤ 2/25 급여가 7일 늦으면 목표일 전망에서 빠진다', (tester) async {
+    _setSize(tester, const Size(430, 1400));
+    final api = FakeApi();
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
+    await tester.pumpAndSettle();
+    await _tapText(tester, '급여 지연 상황 비교');
+
+    expect(find.text('₩1,970,000'), findsOneWidget);
+    expect(find.text('₩1,590,000'), findsOneWidget);
+    expect(find.textContaining('목표일 뒤로 밀려'), findsOneWidget);
+
+    await _tapText(tester, '3일 지연'); // 2/28 → 아직 목표일 안
+    expect(find.text('₩1,970,000'), findsNWidgets(2));
+  });
+
+  testWidgets('넓은 화면에서도 ①이 2열로 표시된다', (tester) async {
+    _setSize(tester, const Size(1280, 900));
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: FakeApi())));
     await tester.pumpAndSettle();
     expect(find.text('내 현금흐름'), findsOneWidget);
-    expect(find.text('KRW'), findsOneWidget);
-    expect(find.text('VND'), findsOneWidget);
+    expect(find.text('KRW 계좌'), findsOneWidget);
+    expect(find.text('VND 계좌'), findsOneWidget);
   });
 }

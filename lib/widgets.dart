@@ -37,8 +37,7 @@ class FinaciMascot extends StatelessWidget {
   );
 }
 
-/// Wallet-inspired navigation shell; destinations outside the planned A/B flow
-/// return a short demo message instead of opening unplanned screens.
+/// Wallet형 하단 메뉴: 대시보드(①) · 계획(③) · 추가(②) · 전망(④) · 더보기.
 class FinaciBottomNavigationBar extends StatelessWidget {
   const FinaciBottomNavigationBar({
     super.key,
@@ -67,13 +66,18 @@ class FinaciBottomNavigationBar extends StatelessWidget {
         label: '계획',
       ),
       NavigationDestination(
-        icon: Icon(Icons.add_circle_rounded, size: 38, color: finaciPrimary),
+        icon: Icon(
+          Icons.add_circle_rounded,
+          size: 38,
+          color: finaciPrimary,
+          semanticLabel: '예정 항목 등록',
+        ),
         label: '추가',
       ),
       NavigationDestination(
-        icon: Icon(Icons.bar_chart_outlined),
-        selectedIcon: Icon(Icons.bar_chart_rounded),
-        label: '통계',
+        icon: Icon(Icons.insights_outlined),
+        selectedIcon: Icon(Icons.insights_rounded),
+        label: '전망',
       ),
       NavigationDestination(icon: Icon(Icons.more_horiz_rounded), label: '더보기'),
     ],
@@ -89,9 +93,41 @@ String formatMoney(String currency, int amount) {
   return switch (currency) {
     'KRW' => '₩$grouped',
     'VND' => '₫$grouped',
+    'USD' => '\$$grouped',
+    'EUR' => '€$grouped',
+    'JPY' => '¥$grouped',
     _ => '$grouped $currency',
   };
 }
+
+/// 참고 환산처럼 소수가 생기는 금액. KRW·VND·JPY는 정수, 그 외는 소수 둘째 자리.
+String formatApprox(String currency, double amount) {
+  if (const {'KRW', 'VND', 'JPY'}.contains(currency)) {
+    final rounded = amount.round();
+    return rounded < 0
+        ? '−${formatMoney(currency, -rounded)}'
+        : formatMoney(currency, rounded);
+  }
+  final fixed = amount.abs().toStringAsFixed(2);
+  final parts = fixed.split('.');
+  final grouped = parts[0].replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ',',
+  );
+  final symbol = switch (currency) {
+    'USD' => '\$',
+    'EUR' => '€',
+    _ => '',
+  };
+  final sign = amount < 0 ? '−' : '';
+  return symbol.isEmpty
+      ? '$sign$grouped.${parts[1]} $currency'
+      : '$sign$symbol$grouped.${parts[1]}';
+}
+
+/// 부호 있는 KRW 금액: +₩1,000 / −₩1,000
+String formatSignedKrw(int amount) =>
+    '${amount < 0 ? '−' : '+'}${formatMoney('KRW', amount.abs())}';
 
 String formatShortDate(String isoDate) {
   final parts = isoDate.split('-');

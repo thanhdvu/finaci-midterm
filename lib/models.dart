@@ -111,7 +111,9 @@ class PlannedPayment {
     required this.currency,
     required this.type,
     required this.source,
-    required this.visibleIn,
+    this.visibleIn = const <String>[],
+    this.repeat = PaymentRepeat.none,
+    this.endDate,
   });
 
   final int id;
@@ -122,7 +124,15 @@ class PlannedPayment {
   final String currency;
   final String type;
   final String source;
+
+  /// 중간고사 고정 데이터의 기간 표시. 기말에서는 날짜로 계산하므로 참고용으로만 남긴다.
   final List<String> visibleIn;
+
+  /// 기말: 직접 등록한 항목은 '매월 반복'과 종료일을 가질 수 있다.
+  final PaymentRepeat repeat;
+  final String? endDate;
+
+  bool get isIncome => type == 'income';
 
   static PlannedPayment? fromJson(Object? json) => switch (_normalizeId(json)) {
     {
@@ -148,9 +158,143 @@ class PlannedPayment {
           List<Object?> visibleIn => visibleIn.whereType<String>().toList(),
           _ => const <String>[],
         },
+        repeat: json['repeat'] == 'monthly'
+            ? PaymentRepeat.monthly
+            : PaymentRepeat.none,
+        endDate: json['endDate'] is String ? json['endDate'] as String : null,
       ),
     _ => null,
   };
+}
+
+enum PaymentRepeat { none, monthly }
+
+/// ② 예정 항목 등록 Form이 만든 저장 전 값. 서버가 id를 붙여 돌려준다.
+class PaymentDraft {
+  const PaymentDraft({
+    required this.type,
+    required this.name,
+    required this.category,
+    required this.amount,
+    required this.currency,
+    required this.date,
+    this.repeat = PaymentRepeat.none,
+    this.endDate,
+  });
+
+  final String type;
+  final String name;
+  final String category;
+  final int amount;
+  final String currency;
+  final String date;
+  final PaymentRepeat repeat;
+  final String? endDate;
+
+  Map<String, Object?> toJson() => {
+    'date': date,
+    'name': name,
+    'category': category,
+    'amount': amount,
+    'currency': currency,
+    'type': type,
+    'source': '직접 등록',
+    'repeat': repeat.name,
+    if (repeat == PaymentRepeat.monthly && endDate != null) 'endDate': endDate,
+  };
+}
+
+/// GET /demoAssumptions — 기준일, 목표일, 전망에 쓰는 고정 예시 환율.
+class DemoAssumptions {
+  const DemoAssumptions({
+    required this.baseDate,
+    required this.goalDate,
+    required this.krwPerUnit,
+    required this.rateLabel,
+  });
+
+  /// 서버 값이 없을 때 쓰는 중간고사와 같은 기본값.
+  static const fallback = DemoAssumptions(
+    baseDate: '2026-10-28',
+    goalDate: '2027-02-28',
+    krwPerUnit: {'KRW': 1, 'VND': 0.05},
+    rateLabel: '예시 환율 1 KRW = 20 VND',
+  );
+
+  final String baseDate;
+  final String goalDate;
+
+  /// 1 단위 통화 = 몇 KRW인지. 실제 환율이 아닌 작성 시점의 고정 예시다.
+  final Map<String, num> krwPerUnit;
+  final String rateLabel;
+
+  static DemoAssumptions? fromJson(Object? json) => switch (json) {
+    {
+      'baseDate': String baseDate,
+      'scenarioGoalDate': String goalDate,
+      'krwPerUnit': Map<String, Object?> rates,
+    } =>
+      DemoAssumptions(
+        baseDate: baseDate,
+        goalDate: goalDate,
+        krwPerUnit: {
+          for (final entry in rates.entries)
+            if (entry.value is num) entry.key: entry.value as num,
+        },
+        rateLabel: switch (json['fixedExampleRate']) {
+          String label => '예시 환율 $label',
+          _ => '고정 예시 환율',
+        },
+      ),
+    _ => null,
+  };
+}
+
+/// 외부 공개 환율 API(open.er-api.com)에서 받은 참고 환율.
+class ReferenceRates {
+  const ReferenceRates({
+    required this.base,
+    required this.rates,
+    required this.updatedAt,
+    required this.provider,
+  });
+
+  final String base;
+
+  /// 1 base = rates[code] code.
+  final Map<String, num> rates;
+  final String updatedAt;
+  final String provider;
+
+  static ReferenceRates? fromJson(Object? json) => switch (json) {
+    {
+      'result': 'success',
+      'base_code': String base,
+      'time_last_update_utc': String updatedAt,
+      'rates': Map<String, Object?> rates,
+    } =>
+      ReferenceRates(
+        base: base,
+        rates: {
+          for (final entry in rates.entries)
+            if (entry.value is num) entry.key: entry.value as num,
+        },
+        updatedAt: updatedAt,
+        provider: switch (json['provider']) {
+          String p => p,
+          _ => 'https://www.exchangerate-api.com',
+        },
+      ),
+    _ => null,
+  };
+
+  /// amount(currency)를 base 통화로 바꾼다. 환율이 없으면 null.
+  double? toBase(String currency, num amount) {
+    if (currency == base) return amount.toDouble();
+    final rate = rates[currency];
+    if (rate == null || rate == 0) return null;
+    return amount / rate;
+  }
 }
 
 class SavingsGoal {
@@ -199,14 +343,3 @@ class SavingsGoal {
     _ => null,
   };
 }
-
-typedef OutlookLoader = Future<List<OutlookSnapshot>> Function();
-
-class ScheduleData {
-  const ScheduleData({required this.payments, required this.outlook});
-
-  final List<PlannedPayment> payments;
-  final OutlookSnapshot? outlook;
-}
-
-typedef ScheduleLoader = Future<ScheduleData> Function();

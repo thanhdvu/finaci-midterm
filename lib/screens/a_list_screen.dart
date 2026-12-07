@@ -1,92 +1,42 @@
-// 화면 A — 현금흐름 홈 (GET /outlook)
-// ┌──────── 디자인 가이드 대응표: A 현금흐름 홈 ───────────────────────────────────┐
+// 화면 ① — 현금흐름 홈 (Provider: PlannerStore · GET /outlook, /plannedPayments, /demoAssumptions)
+// ┌──────── 디자인 가이드 대응표: ① 현금흐름 홈 (중간 A를 유지·확장) ─────────────────┐
 // │ A-1 AppBar + FinaciMascot                        finaci 제목줄         P04·P08 │
 // │ A-2 LayoutBuilder + Card                        다중 통화 계좌 요약      P02·P08 │
 // │ A-3 SegmentedButton                             실제/예상 선택         P01     │
-// │ A-4 Card + Row/Container                        날짜별 예상 잔액       P01·P08 │
-// │ A-5 CustomScrollView + ListTile                 전망에 포함된 예정 항목 P06·P07 │
+// │ A-4 Card + Row/Container                        날짜별 예상 잔액(계산)  P01·P08 │
+// │ A-5 CustomScrollView + ListTile                 전망에 반영된 예정 항목 P06·P07 │
 // │ A-6 Card + FinaciMascot + Text                   전망 범위 안내         P01·P05·P08 │
 // │ A-7 Card + LinearProgressIndicator             저축 목표 요약         P01·P02 │
-// │ A-8 FilledButton → Navigator.push              일정 자세히 보기       P07     │
-// │ A-9 TextButton → showModalBottomSheet          급여 지연 상황 비교    P07·P10 │
+// │ A-8 FilledButton → Navigator.push              ③ 목록 · ④ 전망 이동    P07     │
+// │ A-9 TextButton → Navigator.push                ⑤ 급여 지연 비교       P07·P10 │
 // │ A-10 FutureBuilder + 상태 위젯                 불러오기 상태          P01·P09 │
-// │ A-11 NavigationBar                              Wallet형 하단 메뉴      P04·P07 │
+// │ A-11 NavigationBar                              하단 메뉴(+는 ② 등록)   P04·P07 │
 // └───────────────────────────────────────────────────────────────────────────────┘
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../api.dart';
+import '../forecast.dart';
 import '../models.dart';
+import '../planner_store.dart';
+import '../routes.dart';
 import '../widgets.dart';
-import 'b_detail_screen.dart';
-import 'c_result_sheet.dart';
-import 'd_quick_add_sheet.dart';
 
 enum _BalanceMode { forecast, actual }
 
 class ListScreen extends StatefulWidget {
-  const ListScreen({
-    super.key,
-    this.load = fetchOutlook,
-    this.scheduleLoad = fetchScheduleData,
-  });
-
-  final OutlookLoader load;
-  final ScheduleLoader scheduleLoad;
+  const ListScreen({super.key});
 
   @override
   State<ListScreen> createState() => _ListScreenState();
 }
 
 class _ListScreenState extends State<ListScreen> {
-  late Future<List<OutlookSnapshot>> _future = widget.load();
+  // STATE: 실제/예상 보기 → A-3 선택 표시, A-4 금액과 막대 (화면 안 상태라 setState)
   _BalanceMode _mode = _BalanceMode.forecast;
-
-  // STATE: 실제/예상 보기 → A-3 선택 표시, A-4 금액과 정적 차트
-  void _retry() {
-    setState(() {
-      _future = widget.load();
-    });
-  }
-
-  void _openSchedule() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DetailScreen(load: widget.scheduleLoad),
-      ),
-    ); // A-8 P07
-  }
-
-  void _openScenario() {
-    ScenarioBottomSheet.show(context); // A-9 P07 · P10
-  }
-
-  void _onBottomDestination(int index) {
-    switch (index) {
-      case 0:
-        break; // Dashboard is already visible.
-      case 1:
-        _openSchedule();
-        break;
-      case 2:
-        QuickAddBottomSheet.show(context); // A-11 · Wallet quick-add pattern
-        break;
-      case 3:
-        _showNavigationMessage('날짜별 잔액 통계는 대시보드에서 확인할 수 있어요.');
-        break;
-      case 4:
-        _showNavigationMessage('추가 메뉴는 이번 화면 기획 범위에 없어 데모로 표시합니다.');
-        break;
-    }
-  }
-
-  void _showNavigationMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
-  }
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<PlannerStore>();
     return Scaffold(
       backgroundColor: finaciCanvas,
       appBar: AppBar(
@@ -101,17 +51,15 @@ class _ListScreenState extends State<ListScreen> {
         centerTitle: false,
         actions: [
           IconButton(
-            tooltip: '알림 예시',
-            onPressed: () => ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('수업용 예시 화면입니다.'))),
-            icon: const Icon(Icons.notifications_none_rounded),
+            tooltip: '새로 불러오기',
+            onPressed: store.reload,
+            icon: const Icon(Icons.refresh_rounded),
           ),
           const SizedBox(width: 8),
         ],
       ),
-      body: FutureBuilder<List<OutlookSnapshot>>(
-        future: _future,
+      body: FutureBuilder<PlannerData>(
+        future: store.loadFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const LoadingView(label: '현금흐름을 불러오는 중…'); // A-10 P01
@@ -120,26 +68,29 @@ class _ListScreenState extends State<ListScreen> {
             return ErrorView(
               title: '현금흐름을 불러오지 못했습니다.',
               message: '${snapshot.error}',
-              onRetry: _retry,
+              onRetry: store.reload,
             ); // A-10 P09
           }
-          final records = snapshot.data ?? const <OutlookSnapshot>[];
-          if (records.isEmpty) {
-            return const EmptyView(message: '표시할 현금흐름 예시가 없습니다.'); // A-10 P01
+          final outlook = store.outlook;
+          final forecast = store.forecast();
+          if (outlook == null || forecast == null) {
+            return const EmptyView(
+              message: '표시할 현금흐름이 없습니다.\n목업 서버의 db.json을 확인해 주세요.',
+            ); // A-10 P01
           }
           return _HomeContent(
-            data: records.first,
+            data: outlook,
+            forecast: forecast,
+            rateLabel: store.assumptions.rateLabel,
             mode: _mode,
             onModeChanged: (mode) => setState(() => _mode = mode),
-            onOpenSchedule: _openSchedule,
-            onOpenScenario: _openScenario,
           );
         },
       ),
-      // STATE: 현재 경로 → A-11 선택 표시; A/B만 실제 이동으로 연결
+      // STATE: 현재 경로 → A-11 선택 표시
       bottomNavigationBar: FinaciBottomNavigationBar(
         selectedIndex: 0,
-        onDestinationSelected: _onBottomDestination,
+        onDestinationSelected: (i) => onBottomDestination(context, i, 0),
       ), // A-11 P04 · P07
     );
   }
@@ -148,17 +99,17 @@ class _ListScreenState extends State<ListScreen> {
 class _HomeContent extends StatelessWidget {
   const _HomeContent({
     required this.data,
+    required this.forecast,
+    required this.rateLabel,
     required this.mode,
     required this.onModeChanged,
-    required this.onOpenSchedule,
-    required this.onOpenScenario,
   });
 
   final OutlookSnapshot data;
+  final Forecast forecast;
+  final String rateLabel;
   final _BalanceMode mode;
   final ValueChanged<_BalanceMode> onModeChanged;
-  final VoidCallback onOpenSchedule;
-  final VoidCallback onOpenScenario;
 
   @override
   Widget build(BuildContext context) {
@@ -169,16 +120,18 @@ class _HomeContent extends StatelessWidget {
         final wide = constraints.maxWidth >= 760;
         final overview = _ForecastCard(
           data: data,
+          forecast: forecast,
+          rateLabel: rateLabel,
           mode: mode,
           onModeChanged: onModeChanged,
         );
-        final payments = _UpcomingPaymentsCard(data: data);
-        final goal = _SavingsGoalCard(goal: data.goal);
-        final scope = const _ForecastScopeCard();
-        final actions = _HomeActions(
-          onOpenSchedule: onOpenSchedule,
-          onOpenScenario: onOpenScenario,
+        final payments = _UpcomingPaymentsCard(forecast: forecast);
+        final goal = _SavingsGoalCard(
+          goal: data.goal,
+          projectedKrw: forecast.projectedKrw,
         );
+        final scope = _ForecastScopeCard(rateLabel: rateLabel);
+        const actions = _HomeActions();
 
         return Center(
           child: ConstrainedBox(
@@ -298,7 +251,7 @@ class _BalanceCards extends StatelessWidget {
                             ),
                             const SizedBox(width: 7),
                             Text(
-                                '${balance.currency} 계좌',
+                              '${balance.currency} 계좌',
                               style: Theme.of(context).textTheme.labelLarge
                                   ?.copyWith(
                                     color: finaciInk,
@@ -413,19 +366,24 @@ class _BalanceCards extends StatelessWidget {
 class _ForecastCard extends StatelessWidget {
   const _ForecastCard({
     required this.data,
+    required this.forecast,
+    required this.rateLabel,
     required this.mode,
     required this.onModeChanged,
   });
 
   final OutlookSnapshot data;
+  final Forecast forecast;
+  final String rateLabel;
   final _BalanceMode mode;
   final ValueChanged<_BalanceMode> onModeChanged;
 
   @override
   Widget build(BuildContext context) {
     final isForecast = mode == _BalanceMode.forecast;
-    final points = isForecast ? data.forecastTimeline : data.actualTimeline;
-    final balance = isForecast ? data.projectedKrw : data.actualKrw;
+    // 예상: 예정 항목에서 계산한 막대 · 실제: 서버에 기록된 과거 잔액(고정 예시)
+    final points = isForecast ? _barsFrom(forecast) : data.actualTimeline;
+    final balance = isForecast ? forecast.projectedKrw : forecast.currentKrw;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -439,8 +397,8 @@ class _ForecastCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               isForecast
-                  ? '목표일까지 예상 · ${formatLongDate(data.goalDate)}'
-                  : '현재까지 실제 · 예시 기록',
+                  ? '목표일까지 예상 · ${formatLongDate(isoDate(forecast.goalDate))}'
+                  : '기준일까지 실제 · 예시 기록',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: finaciMuted),
@@ -455,16 +413,24 @@ class _ForecastCard extends StatelessWidget {
               onSelectionChanged: (selected) => onModeChanged(selected.first),
             ), // A-3 P01
             const SizedBox(height: 18),
-            Text(
-              formatMoney('KRW', balance),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: finaciInk,
-                fontWeight: FontWeight.w800,
+            Semantics(
+              label: isForecast
+                  ? '목표일 예상 잔액 ${formatMoney('KRW', balance)}, 보장 잔액 아님'
+                  : '현재 잔액 ${formatMoney('KRW', balance)}',
+              excludeSemantics: true,
+              child: Text(
+                formatMoney('KRW', balance),
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: finaciInk,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              isForecast ? '예상값이며 보장 잔액이 아닙니다.' : '계좌별 잔액을 고정 예시 환율로 합친 값입니다.',
+              isForecast
+                  ? '현재 ${formatMoney('KRW', forecast.currentKrw)} + 반영 항목 ${forecast.included.length}건 · 예상값이며 보장 잔액이 아닙니다.'
+                  : '계좌별 잔액을 고정 예시 환율로 합친 값입니다.',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: finaciAccentText),
@@ -473,7 +439,7 @@ class _ForecastCard extends StatelessWidget {
             _TimelineBars(points: points), // A-4 P01 · P08
             const SizedBox(height: 10),
             Text(
-              '예시 환율 1 KRW = 20 VND · 2026.10.28 기준',
+              '$rateLabel · ${formatLongDate(isoDate(forecast.baseDate))} 기준',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: finaciMuted),
@@ -533,12 +499,29 @@ class _TimelineBars extends StatelessWidget {
   }
 }
 
+List<BalancePoint> _barsFrom(Forecast forecast) {
+  final max = forecast.points.fold<int>(1, (m, p) => p.krw > m ? p.krw : m);
+  return [
+    for (final (index, point) in forecast.points.indexed)
+      BalancePoint(
+        label: index == 0
+            ? '기준일'
+            : '${point.date.month.toString().padLeft(2, '0')}/${point.date.day.toString().padLeft(2, '0')}',
+        amount: point.krw,
+        barHeight: point.krw <= 0
+            ? 4
+            : (point.krw / max * 100).round().clamp(4, 100),
+      ),
+  ];
+}
+
 class _UpcomingPaymentsCard extends StatelessWidget {
-  const _UpcomingPaymentsCard({required this.data});
-  final OutlookSnapshot data;
+  const _UpcomingPaymentsCard({required this.forecast});
+  final Forecast forecast;
 
   @override
   Widget build(BuildContext context) {
+    final upcoming = forecast.included.take(3).toList();
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -549,14 +532,14 @@ class _UpcomingPaymentsCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '전망에 포함된 예정 항목',
+                    '전망에 반영된 예정 항목',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 const Icon(Icons.link_rounded, color: finaciPositive, size: 20),
                 const SizedBox(width: 6),
                 Text(
-                  '등록 항목 재사용',
+                  '반영 ${forecast.included.length} · 제외 ${forecast.excluded.length}',
                   style: Theme.of(
                     context,
                   ).textTheme.labelSmall?.copyWith(color: finaciPositive),
@@ -564,8 +547,17 @@ class _UpcomingPaymentsCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            for (final payment in data.upcomingPayments.take(3))
-              _PaymentTile(payment: payment), // A-5 P06 · P07
+            if (upcoming.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('목표일 전에 예정된 항목이 없어요. + 버튼으로 등록해 보세요.'),
+              ),
+            for (final line in upcoming)
+              _PaymentTile(line: line), // A-5 P06 · P07
+            TextButton(
+              onPressed: () => openPaymentList(context),
+              child: const Text('예정 항목 전체 보기'),
+            ),
           ],
         ),
       ),
@@ -574,28 +566,33 @@ class _UpcomingPaymentsCard extends StatelessWidget {
 }
 
 class _PaymentTile extends StatelessWidget {
-  const _PaymentTile({required this.payment});
-  final PlannedPayment payment;
+  const _PaymentTile({required this.line});
+  final ForecastLine line;
 
   @override
   Widget build(BuildContext context) {
-    final income = payment.type == 'income';
+    final payment = line.payment;
+    final income = payment.isIncome;
     final color = income ? finaciPositive : finaciAccentText;
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: () => openForecast(context, focusKey: line.key),
       leading: CircleAvatar(
         backgroundColor: color.withValues(alpha: 0.12),
         child: Icon(
           income ? Icons.south_west_rounded : Icons.north_east_rounded,
           color: color,
           size: 20,
+          semanticLabel: income ? '수입' : '지출',
         ),
       ),
       title: Text(
         payment.name,
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
-      subtitle: Text('${formatShortDate(payment.date)} · ${payment.source}'),
+      subtitle: Text(
+        '${formatShortDate(isoDate(line.date))} · ${payment.source}',
+      ),
       trailing: Text(
         '${income ? '+' : '−'}${formatMoney(payment.currency, payment.amount)}',
         style: TextStyle(color: color, fontWeight: FontWeight.w700),
@@ -605,11 +602,13 @@ class _PaymentTile extends StatelessWidget {
 }
 
 class _SavingsGoalCard extends StatelessWidget {
-  const _SavingsGoalCard({required this.goal});
+  const _SavingsGoalCard({required this.goal, required this.projectedKrw});
   final SavingsGoal goal;
+  final int projectedKrw;
 
   @override
   Widget build(BuildContext context) {
+    final gap = projectedKrw - goal.targetAmount;
     return Card(
       color: finaciSage,
       child: Padding(
@@ -656,10 +655,22 @@ class _SavingsGoalCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               backgroundColor: Colors.white,
               color: finaciPositive,
+              semanticsLabel: '저축 목표 진행률',
+              semanticsValue: '${(goal.progress * 100).round()}%',
             ), // A-7 P01 · P02
             const SizedBox(height: 8),
             Text(
-              '목표일 ${formatLongDate(goal.dueDate)} · 예시 데이터',
+              goal.currency == 'KRW'
+                  ? (gap >= 0
+                        ? '예상 잔액 기준 목표보다 ${formatMoney('KRW', gap)} 여유'
+                        : '예상 잔액 기준 목표까지 ${formatMoney('KRW', -gap)} 부족')
+                  : '목표일 ${formatLongDate(goal.dueDate)}',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: finaciInk),
+            ),
+            Text(
+              '목표일 ${formatLongDate(goal.dueDate)} · 목표 금액은 예시 데이터',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: finaciMuted),
@@ -672,7 +683,8 @@ class _SavingsGoalCard extends StatelessWidget {
 }
 
 class _ForecastScopeCard extends StatelessWidget {
-  const _ForecastScopeCard();
+  const _ForecastScopeCard({required this.rateLabel});
+  final String rateLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -698,7 +710,7 @@ class _ForecastScopeCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '등록된 고정 수입·지출만 반영해요. VND는 고정 예시 환율로 환산합니다. 변동 지출, 환율 변화, 환전 수수료와 미입력 항목은 제외했어요.',
+                    '등록한 예정 수입·지출 중 목표일 전 항목만 더해요. 외화는 $rateLabel 같은 고정 예시 환율로 환산합니다. 변동 지출, 환율 변화, 환전 수수료와 미입력 항목은 제외했어요.',
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(color: finaciInk),
@@ -714,12 +726,7 @@ class _ForecastScopeCard extends StatelessWidget {
 }
 
 class _HomeActions extends StatelessWidget {
-  const _HomeActions({
-    required this.onOpenSchedule,
-    required this.onOpenScenario,
-  });
-  final VoidCallback onOpenSchedule;
-  final VoidCallback onOpenScenario;
+  const _HomeActions();
 
   @override
   Widget build(BuildContext context) {
@@ -729,18 +736,23 @@ class _HomeActions extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FilledButton.icon(
-            onPressed: onOpenSchedule,
-            icon: const Icon(Icons.calendar_month_outlined),
-            label: const Text('일정 자세히 보기'),
+            onPressed: () => openRegister(context),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('예정 항목 등록'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => openForecast(context),
+            icon: const Icon(Icons.insights_outlined),
+            label: const Text('목표일 전망 근거 보기'),
+          ), // A-8 P07
           TextButton.icon(
-            onPressed: onOpenScenario,
-            icon: const Icon(Icons.auto_awesome_outlined),
-            label: const Text('급여 지연 상황 비교 · 예시'),
-          ),
+            onPressed: () => openDelayCompare(context),
+            icon: const Icon(Icons.compare_arrows_rounded),
+            label: const Text('급여 지연 상황 비교'),
+          ), // A-9 P07 · P10
         ],
       ),
     );
   }
 }
-

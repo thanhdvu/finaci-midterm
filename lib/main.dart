@@ -1,30 +1,38 @@
-// finaci v2 — GAI3008 중간고사 (Material 3 UI 프로토타입)
+// finaci v2 — GAI3008 기말 (중간고사 UI 프로토타입을 실제로 동작하는 앱으로)
 //
 // ┌──────── 디자인 가이드 대응표: 앱 뼈대 ──────────────────────────────────────┐
-// │ 번호 │ Flutter 위젯명        │ 비즈니스 명칭(한글)      │ 원칙(P번호)       │
-// │ S-1  │ MaterialApp           │ finaci                   │ —                 │
-// │ S-2  │ ThemeData(Material 3) │ finaci 브랜드 색          │ P04 일관성         │
+// │ 번호 │ Flutter 위젯명          │ 비즈니스 명칭(한글)      │ 원칙(P번호)       │
+// │ S-1  │ MaterialApp             │ finaci                   │ —                 │
+// │ S-2  │ ThemeData(Material 3)   │ finaci 브랜드 색          │ P04 일관성         │
+// │ S-3  │ ChangeNotifierProvider  │ 예정 항목·전망 공유 상태  │ P06·P07 재입력 없음 │
 // └────────────────────────────────────────────────────────────────────────────┘
-// 화면 흐름(docs/디자인가이드.md 1장과 같게):
-//   A 현금흐름 홈 ──쌓기(push)──▶ B 현금흐름 일정 [기간 탭]
-//      A/B ──덮기(modal)──▶ C 급여 지연 시나리오(미리 정한 예시)
-//      A/B 중앙 + ──덮기(modal)──▶ D 빠른 기록(저장 없는 예시)
-// 기획 문서에 없는 화면은 만들지 않는다(감점). 화면을 늘리면 이 주석·가이드도 같이 고친다.
+// 화면 흐름(docs/기말설계.md, lib/routes.dart와 같게): 5개 화면 모두 Navigator.push
+//   ① 현금흐름 홈 → ② 예정 항목 등록 · ③ 예정 항목 목록 · ④ 목표일 전망 상세 · ⑤ 급여 지연 비교
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:provider/provider.dart';
 
+import 'planner_store.dart';
 import 'screens/a_list_screen.dart';
 import 'widgets.dart';
 
-void main() => runApp(const MidProjectApp());
+void main() => runApp(const FinaciApp());
 
-class MidProjectApp extends StatelessWidget {
-  const MidProjectApp({super.key});
+class FinaciApp extends StatelessWidget {
+  const FinaciApp({super.key, this.store});
+
+  /// 테스트에서 가짜 API를 쓰는 저장소를 넣는다. null이면 json-server를 쓴다.
+  final PlannerStore? store;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    final app = MaterialApp(
       title: 'finaci', // S-1
       debugShowCheckedModeBanner: false,
+      // 날짜 선택기·버튼 문구를 한국어로 (Material 기본 위젯 지역화)
+      locale: const Locale('ko', 'KR'),
+      supportedLocales: const [Locale('ko', 'KR'), Locale('en', 'US')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'NotoSansKR',
@@ -61,5 +69,9 @@ class MidProjectApp extends StatelessWidget {
       ), // S-2 P04
       home: const ListScreen(),
     );
+    final injected = store;
+    return injected == null
+        ? ChangeNotifierProvider(create: (_) => PlannerStore(), child: app)
+        : ChangeNotifierProvider.value(value: injected, child: app); // S-3
   }
 }
