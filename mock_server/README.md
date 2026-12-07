@@ -1,3 +1,5 @@
+> **기말(v2) 변경:** 앱은 GET과 함께 `POST /plannedPayments`(② 예정 항목 등록)를 쓴다. `npm start`는 쓰기를 허용하고, `npm run reset`은 `db.json`을 `db.seed.json`으로 되돌린다. 읽기 전용은 `npm run start:readonly`. 아래는 중간고사 때의 설명이다.
+
 # finaci 목업 서버 — json-server GET 전용
 
 `db.json`의 데이터를 **GET으로만** 앱에 내려 주는 로컬 서버입니다.

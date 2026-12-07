@@ -1,4 +1,6 @@
-# finaci (피나시) — GAI3008 중간프로젝트
+# finaci (피나시) — GAI3008 기말 프로젝트 (중간 앱 v2)
+
+> **기말 v2 요약** — 중간고사 UI 프로토타입을 실제로 동작하는 앱으로 키웠다. 예정 수입·지출을 **한 번 등록**(② Form 검증 → json-server POST)하면 ③ 목록과 ④ 목표일 전망에서 **같은 항목**으로 다시 보이고, 목표일 예상 잔액이 그 항목으로 계산된다. 상태는 Provider(ChangeNotifier)로 공유한다. 설계·요구사항 대응표: [docs/기말설계.md](docs/기말설계.md) · 계획: [docs/goal.md](docs/goal.md) · AI 기록: [docs/기말-prompt-log.md](docs/기말-prompt-log.md) · 제출 체크: [docs/기말제출체크리스트.md](docs/기말제출체크리스트.md). 아래 "앱 소개"~"평가 및 리뷰"는 중간 제출 내용이며 근거로 유지한다.
 
 ## 앱 소개
 
@@ -60,16 +62,17 @@ finaci (피나시)
 
 이 저장소는 UI만 구현한다. 실제 로그인·결제·은행 연결·환율 변환·금융 계산·영구 저장·AI API는 없다. 데이터는 로컬 json-server에서 GET으로만 읽는다. [전망 API](https://flying-fjord-n1xr8rj-thuyanhdv-3408.vercel.app/api/outlook)와 [예정 항목 API](https://flying-fjord-n1xr8rj-thuyanhdv-3408.vercel.app/api/plannedPayments)는 배포 확인용이다.
 
-## 화면 목록
+## 화면 목록 (기말 v2 — 5개 모두 Navigator.push 전체 화면)
 
-| 화면 | 업무명 | 주요 구성·전환 |
-|---|---|---|
-| A | 현금흐름 홈 | 계좌·실제/예상·반영 항목·보조 목표. B로 push, C/D는 BottomSheet |
-| B | 현금흐름 일정 상세 | 예정 수입/지출과7일/30일/목표일까지 TabBar |
-| C | 급여 지연 시나리오 | 미리 작성한 기본/지연 결과 비교, 계산하지 않음 |
-| D | 빠른 기록 | 중앙 +에서 지출/수입/이체·KRW/VND/USD/EUR/JPY 예시 통화·분류·날짜. 저장하지 않음 |
+| 화면 | 업무명 | 주요 구성·기술 | 중간과의 관계 |
+|---|---|---|---|
+| ① | 현금흐름 홈 | 통화별 잔액, 실제/예상, 예정 항목으로 **계산한** 목표일 예상 잔액·막대, 반영 항목, 저축 목표 | A 유지·확장 |
+| ② | 예정 항목 등록 | `Form` 검증(유형·이름·금액>0·통화·분류·예정일·반복 종료일), POST `/plannedPayments`, 저장 중/실패 표시 | D 빠른 기록 대체 |
+| ③ | 예정 항목 목록 | 7일/30일/목표일까지(기준일부터 날짜 계산), 수입/지출 필터, 전망 반영/제외, 방금 등록 강조 | B 유지·확장 |
+| ④ | 목표일 전망 상세 | 현재→예상 분해, 반영/제외 이유, 목표일 변경, 공개 환율 API 참고 환산(실패해도 원금 유지) | 신규 |
+| ⑤ | 급여 지연 비교 | 수입·지연 일수 선택 → 같은 규칙으로 두 전망 계산 | C(고정 예시) 대체 |
 
-[로딩](docs/screenshots/states/loading.png) · [오류/재시도](docs/screenshots/states/error.png) · [빈 상태](docs/screenshots/states/empty.png)는 Flutter 실행 캡처다. 요소 번호/위젯/원칙은 [디자인 가이드](docs/디자인가이드.md), 최종 진행 상태는 [체크리스트](docs/진행체크리스트.md)에 있다.
+하단 메뉴: 대시보드(①) · 계획(③) · 중앙 +(②) · 전망(④) · 더보기(안내). 요소 번호·원칙은 각 화면 파일 맨 위 대응표와 [기말 설계](docs/기말설계.md). 중간 화면 기록은 [디자인 가이드](docs/디자인가이드.md).
 
 ## 실행 방법
 
@@ -79,8 +82,9 @@ finaci (피나시)
 
 ```bash
 cd mock_server
-npm install
-npm start
+npm ci          # json-server 0.17.4 (package-lock 고정)
+npm run reset   # db.json을 시연용 원본(db.seed.json)으로 되돌림
+npm start       # GET + POST 허용 (읽기 전용은 npm run start:readonly)
 ```
 
 터미널 2, 저장소 루트에서:
@@ -90,7 +94,9 @@ flutter pub get
 flutter run -d chrome
 ```
 
-기본 데이터는 `mock_server/db.json`에 있습니다. 앱은 로컬 json-server에서 GET만 사용합니다. 서버 주소와 실행 환경별 설정은 `lib/api.dart`와 `mock_server/README.md`를 참고하세요.
+기본 데이터는 `mock_server/db.json`에 있고 ②에서 등록한 항목이 여기에 저장됩니다. 서버 주소와 실행 환경별 설정은 `lib/api.dart`를 참고하세요. 같은 Wi-Fi의 휴대폰: `flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080 --dart-define=API_BASE=http://<PC_IPv4>:3000`.
+
+테스트: `flutter test` (전망 계산 단위 테스트 4개 + 위젯 테스트 7개, 서버 없이 실행).
 
 상태 시연:
 
@@ -98,6 +104,7 @@ flutter run -d chrome
 flutter run -d chrome --dart-define=DEMO_STATE=loading
 flutter run -d chrome --dart-define=DEMO_STATE=error
 flutter run -d chrome --dart-define=DEMO_STATE=empty
+flutter run -d chrome --dart-define=DEMO_STATE=rate-error   # ④ 환율 API만 실패
 ```
 
 ## 평가용 자료
@@ -122,10 +129,11 @@ C 시나리오는 2월 25일 예정 급여가 7일 늦어 3월 4일 입금되는
 
 ## 구현 범위
 
-- 허용 범위: Flutter 화면 전환, 화면 내부 선택 상태(`setState`), 고정 예시 응답, 로컬 json-server GET, 로딩·오류·빈 상태, 넓은 화면 배치.
-- 제외 범위: POST/PUT/DELETE, 영구 저장, 로그인·결제, 실제 재무 계산·환율 API·AI API·개인정보.
+- 기말 v2: Provider 공유 상태, Form 검증, json-server GET/POST(예정 항목 저장), 예정 항목 기반 목표일 전망 계산(고정 예시 환율), 공개 환율 API 참고 환산, 로딩·오류·빈 상태, 넓은 화면 배치, 접근성 라벨·동작 줄이기.
+- 제외 범위: Firebase, 로그인·결제, 은행 연동·송금·환전, AI API·금융 조언, 실제 개인정보. 변동 지출·환율 변화·수수료는 전망에 넣지 않는다.
+- 중간(c44c973) 범위는 GET만·계산 없음이었다. 무엇을 왜 바꿨는지는 [기말 설계 2장](docs/기말설계.md).
 - 자산: mascot은 앞선 finaci 프로젝트에서 복사한 파일입니다. 원 제작자와 라이선스는 확인되지 않았으므로 공개/상업 배포 전에 확인하세요.
-- Vercel: 웹과 읽기 전용 json-server API를 같은 프로젝트에서 제공합니다. 2026-10-29 공개 URL과 GET 응답(200), POST/PUT/DELETE 거절(403)을 확인했습니다. 학생은 임시 프로젝트를 자신의 계정으로 수령했다고 확인했습니다. 재배포는 `scripts/prepare-vercel.ps1`로 빌드한 뒤 Vercel CLI에 로그인하여 `npx vercel --cwd mock_server --prod`로 진행합니다.
+- Vercel(중간 배포, 읽기 전용이라 기말의 ② 저장은 403): 웹과 읽기 전용 json-server API를 같은 프로젝트에서 제공합니다. 2026-10-29 공개 URL과 GET 응답(200), POST/PUT/DELETE 거절(403)을 확인했습니다. 학생은 임시 프로젝트를 자신의 계정으로 수령했다고 확인했습니다. 재배포는 `scripts/prepare-vercel.ps1`로 빌드한 뒤 Vercel CLI에 로그인하여 `npx vercel --cwd mock_server --prod`로 진행합니다.
 
 ## 발표와 시연
 
