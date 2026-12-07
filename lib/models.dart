@@ -1,4 +1,12 @@
 // JSON models: field names mirror mock_server/db.json.
+// Supports both integer and string IDs from json-server.
+
+Object? _normalizeId(Object? json) {
+  if (json is Map && json['id'] is String) {
+    return {...json, 'id': int.tryParse(json['id'] as String)};
+  }
+  return json;
+}
 
 class OutlookSnapshot {
   const OutlookSnapshot({
@@ -23,44 +31,46 @@ class OutlookSnapshot {
   final List<PlannedPayment> upcomingPayments;
   final SavingsGoal goal;
 
-  static OutlookSnapshot? fromJson(Object? json) => switch (json) {
-    {
-      'id': int id,
-      'goalDate': String goalDate,
-      'actualKrw': int actualKrw,
-      'projectedKrw': int projectedKrw,
-      'balances': List<Object?> balances,
-      'actualTimeline': List<Object?> actualTimeline,
-      'forecastTimeline': List<Object?> forecastTimeline,
-      'upcomingPayments': List<Object?> payments,
-      'goal': Object? goal,
-    } =>
-      OutlookSnapshot(
-        id: id,
-        goalDate: goalDate,
-        actualKrw: actualKrw,
-        projectedKrw: projectedKrw,
-        balances: balances.map(CurrencyBalance.fromJson).nonNulls.toList(),
-        actualTimeline: actualTimeline
-            .map(BalancePoint.fromJson)
-            .nonNulls
-            .toList(),
-        forecastTimeline: forecastTimeline
-            .map(BalancePoint.fromJson)
-            .nonNulls
-            .toList(),
-        upcomingPayments: payments
-            .map(PlannedPayment.fromJson)
-            .nonNulls
-            .toList(),
-        goal: SavingsGoal.fromJson(goal) ?? SavingsGoal.empty,
-      ),
-    _ => null,
-  };
+  static OutlookSnapshot? fromJson(Object? json) =>
+      switch (_normalizeId(json)) {
+        {
+          'id': int id,
+          'goalDate': String goalDate,
+          'actualKrw': int actualKrw,
+          'projectedKrw': int projectedKrw,
+          'balances': List<Object?> balances,
+          'actualTimeline': List<Object?> actualTimeline,
+          'forecastTimeline': List<Object?> forecastTimeline,
+          'upcomingPayments': List<Object?> payments,
+          'goal': Object? goal,
+        } =>
+          OutlookSnapshot(
+            id: id,
+            goalDate: goalDate,
+            actualKrw: actualKrw,
+            projectedKrw: projectedKrw,
+            balances: balances.map(CurrencyBalance.fromJson).nonNulls.toList(),
+            actualTimeline: actualTimeline
+                .map(BalancePoint.fromJson)
+                .nonNulls
+                .toList(),
+            forecastTimeline: forecastTimeline
+                .map(BalancePoint.fromJson)
+                .nonNulls
+                .toList(),
+            upcomingPayments: payments
+                .map(PlannedPayment.fromJson)
+                .nonNulls
+                .toList(),
+            goal: SavingsGoal.fromJson(goal) ?? SavingsGoal.empty,
+          ),
+        _ => null,
+      };
 }
 
 class CurrencyBalance {
   const CurrencyBalance({required this.currency, required this.amount});
+
   final String currency;
   final int amount;
 
@@ -79,6 +89,7 @@ class BalancePoint {
     required this.amount,
     required this.barHeight,
   });
+
   final String label;
   final int amount;
   final int barHeight;
@@ -113,7 +124,7 @@ class PlannedPayment {
   final String source;
   final List<String> visibleIn;
 
-  static PlannedPayment? fromJson(Object? json) => switch (json) {
+  static PlannedPayment? fromJson(Object? json) => switch (_normalizeId(json)) {
     {
       'id': int id,
       'date': String date,
@@ -133,7 +144,7 @@ class PlannedPayment {
         currency: currency,
         type: type,
         source: source,
-        visibleIn: switch (json['visibleIn']) {
+        visibleIn: switch ((json as Map)['visibleIn']) {
           List<Object?> visibleIn => visibleIn.whereType<String>().toList(),
           _ => const <String>[],
         },
@@ -193,6 +204,7 @@ typedef OutlookLoader = Future<List<OutlookSnapshot>> Function();
 
 class ScheduleData {
   const ScheduleData({required this.payments, required this.outlook});
+
   final List<PlannedPayment> payments;
   final OutlookSnapshot? outlook;
 }
