@@ -792,6 +792,10 @@ class _ForecastScopeCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         leading: const FinaciMascot(size: 36),
+        subtitle: Text(
+          '마스코트는 생성형 AI로 만든 이미지예요',
+          style: text.labelSmall?.copyWith(color: finaciMuted),
+        ),
         title: Text(
           '무엇이 전망에 들어가나요?',
           style: text.titleSmall?.copyWith(

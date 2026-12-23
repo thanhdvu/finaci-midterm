@@ -205,6 +205,26 @@ void main() {
     expect(api.posted, isEmpty);
   });
 
+  testWidgets('② 작은 화면: 맨 아래에서 저장해도 위 칸까지 검사하고 첫 오류 칸으로 이동한다', (tester) async {
+    _setSize(tester, const Size(375, 560));
+    final api = FakeApi();
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
+    await tester.pumpAndSettle();
+    await _tapText(tester, '예정 항목 등록');
+    // 사용자가 맨 아래까지 밀어 올린 뒤 저장한다
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(find.byType(Form), const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
+    await _tapText(tester, '저장');
+
+    expect(api.posted, isEmpty);
+    expect(tester.takeException(), isNull);
+    final error = find.text('수입인지 지출인지 선택해 주세요.');
+    expect(error, findsOneWidget);
+    expect(tester.getTopLeft(error).dy, inInclusiveRange(0, 560));
+  });
+
   testWidgets('② 다크패턴 예시: 접힌 채 시작하고, 체크를 바꿔도 저장·실제 입력은 그대로', (tester) async {
     _setSize(tester, const Size(430, 1600));
     final api = FakeApi();

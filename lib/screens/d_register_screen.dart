@@ -153,10 +153,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return null;
   }
 
+  /// 저장 버튼은 화면 아래에 있으므로, 오류가 난 첫 칸이 보이게 올려 준다 (P09).
+  void _showFirstError(BuildContext field) {
+    // 오류 안내문이 그려져 높이가 바뀐 다음에 이동한다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!field.mounted) return;
+      Scrollable.ensureVisible(
+        field,
+        alignment: 0.1,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+      );
+    });
+  }
+
   Future<void> _save() async {
     setState(() => _saveError = null);
-    final valid = _formKey.currentState?.validate() ?? false;
-    if (!valid) return; // 잘못된 입력은 서버에 보내지 않는다 (P05)
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      _showFirstError(invalid.first.context);
+      return; // 잘못된 입력은 서버에 보내지 않는다 (P05)
+    }
     final store = context.read<PlannerStore>();
     final draft = PaymentDraft(
       type: _type!,
@@ -224,219 +242,226 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Form(
               key: _formKey,
               autovalidateMode: AutovalidateMode.onUserInteraction,
-              child: ListView(
+              // 모든 칸이 화면 밖에서도 남아 있어야 검사와 이동이 되므로 ListView를 쓰지 않는다.
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                children: [
-                  Text(
-                    _editing
-                        ? (widget.initial?.repeat == PaymentRepeat.monthly
-                              ? '매월 반복 항목이에요. 저장하면 이 회차만이 아니라 모든 회차가 함께 바뀌고, 목록과 전망도 다시 계산돼요.'
-                              : '저장하면 이 항목의 값이 바뀌고, 목록과 전망이 새 값으로 다시 계산돼요.')
-                        : '한 번 등록하면 전망에도 바로 반영돼요.',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(color: finaciMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  FormField<String>(
-                    initialValue: _type,
-                    validator: (_) =>
-                        _type == null ? '수입인지 지출인지 선택해 주세요.' : null,
-                    builder: (field) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SegmentedButton<String>(
-                          emptySelectionAllowed: true,
-                          segments: const [
-                            ButtonSegment(
-                              value: 'income',
-                              label: Text('수입'),
-                              icon: Icon(Icons.south_west_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 'expense',
-                              label: Text('지출'),
-                              icon: Icon(Icons.north_east_rounded),
-                            ),
-                          ],
-                          selected: {?_type},
-                          onSelectionChanged: (value) {
-                            setState(() {
-                              _type = value.isEmpty ? null : value.first;
-                              _category = null; // 유형에 맞는 분류만 보이게
-                            });
-                            field.didChange(_type);
-                          },
-                        ),
-                        if (field.hasError)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6, left: 12),
-                            child: Text(
-                              field.errorText!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                                fontSize: 12,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      _editing
+                          ? (widget.initial?.repeat == PaymentRepeat.monthly
+                                ? '매월 반복 항목이에요. 저장하면 이 회차만이 아니라 모든 회차가 함께 바뀌고, 목록과 전망도 다시 계산돼요.'
+                                : '저장하면 이 항목의 값이 바뀌고, 목록과 전망이 새 값으로 다시 계산돼요.')
+                          : '한 번 등록하면 전망에도 바로 반영돼요.',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: finaciMuted),
+                    ),
+                    const SizedBox(height: 16),
+                    FormField<String>(
+                      initialValue: _type,
+                      validator: (_) =>
+                          _type == null ? '수입인지 지출인지 선택해 주세요.' : null,
+                      builder: (field) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SegmentedButton<String>(
+                            emptySelectionAllowed: true,
+                            segments: const [
+                              ButtonSegment(
+                                value: 'income',
+                                label: Text('수입'),
+                                icon: Icon(Icons.south_west_rounded),
+                              ),
+                              ButtonSegment(
+                                value: 'expense',
+                                label: Text('지출'),
+                                icon: Icon(Icons.north_east_rounded),
+                              ),
+                            ],
+                            selected: {?_type},
+                            onSelectionChanged: (value) {
+                              setState(() {
+                                _type = value.isEmpty ? null : value.first;
+                                _category = null; // 유형에 맞는 분류만 보이게
+                              });
+                              field.didChange(_type);
+                            },
+                          ),
+                          if (field.hasError)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6, left: 12),
+                              child: Text(
+                                field.errorText!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
-                          ),
+                        ],
+                      ),
+                    ), // R-1 P07
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _name,
+                      textInputAction: TextInputAction.next,
+                      maxLength: 20,
+                      decoration: _decoration('항목 이름', hint: '예: 아르바이트 급여'),
+                      validator: _validateName,
+                    ), // R-2 P02
+                    const SizedBox(height: 6),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextFormField(
+                            controller: _amount,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9,.]'), // '.'도 받아서 검증에서 막는다
+                              ),
+                            ],
+                            decoration: _decoration(
+                              '금액',
+                              hint: '원래 통화 금액',
+                              prefix: symbol == null
+                                  ? null
+                                  : Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Text(symbol),
+                                    ),
+                            ),
+                            validator: _validateAmount,
+                          ), // R-3 P02 · P05
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _currency,
+                            decoration: _decoration('통화'),
+                            items: [
+                              for (final c in {
+                                ...registerCurrencies,
+                                ?widget.initial?.currency,
+                              })
+                                DropdownMenuItem(value: c, child: Text(c)),
+                            ],
+                            onChanged: (value) =>
+                                setState(() => _currency = value),
+                            validator: (value) =>
+                                value == null ? '통화를 골라 주세요.' : null,
+                          ), // R-4 P02 · P06
+                        ),
                       ],
                     ),
-                  ), // R-1 P07
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _name,
-                    textInputAction: TextInputAction.next,
-                    maxLength: 20,
-                    decoration: _decoration('항목 이름', hint: '예: 아르바이트 급여'),
-                    validator: _validateName,
-                  ), // R-2 P02
-                  const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextFormField(
-                          controller: _amount,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9,.]'), // '.'도 받아서 검증에서 막는다
-                            ),
-                          ],
-                          decoration: _decoration(
-                            '금액',
-                            hint: '원래 통화 금액',
-                            prefix: symbol == null
-                                ? null
-                                : Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Text(symbol),
-                                  ),
-                          ),
-                          validator: _validateAmount,
-                        ), // R-3 P02 · P05
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(_type),
+                      initialValue: _category,
+                      decoration: _decoration(
+                        '분류',
+                        hint: _type == null ? '먼저 수입/지출을 선택' : null,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _currency,
-                          decoration: _decoration('통화'),
-                          items: [
-                            for (final c in {
-                              ...registerCurrencies,
-                              ?widget.initial?.currency,
-                            })
-                              DropdownMenuItem(value: c, child: Text(c)),
-                          ],
-                          onChanged: (value) =>
-                              setState(() => _currency = value),
-                          validator: (value) =>
-                              value == null ? '통화를 골라 주세요.' : null,
-                        ), // R-4 P02 · P06
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(_type),
-                    initialValue: _category,
-                    decoration: _decoration(
-                      '분류',
-                      hint: _type == null ? '먼저 수입/지출을 선택' : null,
-                    ),
-                    items: [
-                      for (final c in {
-                        ...?_categories[_type],
-                        if (_type == widget.initial?.type)
-                          ?widget.initial?.category,
-                      })
-                        DropdownMenuItem(value: c, child: Text(c)),
-                    ],
-                    onChanged: (value) => setState(() => _category = value),
-                    validator: (value) => value == null ? '분류를 골라 주세요.' : null,
-                  ), // R-5 P07
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _date,
-                    readOnly: true,
-                    decoration: _decoration(
-                      '예정일',
-                      hint: 'YYYY-MM-DD',
-                      suffix: const Icon(Icons.calendar_today_outlined),
-                    ),
-                    onTap: () =>
-                        _pickDate(_date, base.add(const Duration(days: 1))),
-                    validator: (value) => _validateDate(value, base),
-                  ), // R-6 P05
-                  const SizedBox(height: 6),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('매월 같은 날 반복'),
-                    subtitle: const Text('반복하면 종료일까지 매달 전망에 반영해요.'),
-                    value: _monthly,
-                    onChanged: (value) => setState(() => _monthly = value),
-                  ),
-                  if (_monthly)
+                      items: [
+                        for (final c in {
+                          ...?_categories[_type],
+                          if (_type == widget.initial?.type)
+                            ?widget.initial?.category,
+                        })
+                          DropdownMenuItem(value: c, child: Text(c)),
+                      ],
+                      onChanged: (value) => setState(() => _category = value),
+                      validator: (value) =>
+                          value == null ? '분류를 골라 주세요.' : null,
+                    ), // R-5 P07
+                    const SizedBox(height: 14),
                     TextFormField(
-                      controller: _endDate,
+                      controller: _date,
                       readOnly: true,
                       decoration: _decoration(
-                        '반복 종료일',
+                        '예정일',
                         hint: 'YYYY-MM-DD',
-                        suffix: const Icon(Icons.event_outlined),
+                        suffix: const Icon(Icons.calendar_today_outlined),
                       ),
-                      onTap: () {
-                        final start = DateTime.tryParse(_date.text);
-                        _pickDate(
-                          _endDate,
-                          (start ?? base).add(const Duration(days: 1)),
-                        );
-                      },
-                      validator: _validateEndDate,
-                    ), // R-7 P07 · P05
-                  const SizedBox(height: 14),
-                  // 다크패턴 비교 (접힌 상태로 시작, 저장과 무관)
-                  DarkPatternDemo(
-                    plannedDate: _date.text.isEmpty ? null : _date.text,
-                  ),
-                  const SizedBox(height: 20),
-                  if (_saveError != null)
-                    Card(
-                      color: finaciAccentSurface,
-                      child: ListTile(
-                        leading: const Icon(
-                          Icons.error_outline_rounded,
-                          color: finaciAccentText,
-                        ),
-                        title: const Text('저장하지 못했어요'),
-                        subtitle: Text(_saveError!),
-                      ),
+                      onTap: () =>
+                          _pickDate(_date, base.add(const Duration(days: 1))),
+                      validator: (value) => _validateDate(value, base),
+                    ), // R-6 P05
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('매월 같은 날 반복'),
+                      subtitle: const Text('반복하면 종료일까지 매달 전망에 반영해요.'),
+                      value: _monthly,
+                      onChanged: (value) => setState(() => _monthly = value),
                     ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: saving ? null : _save,
-                    icon: saving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.check_rounded),
-                    label: Text(saving ? '저장 중…' : (_editing ? '수정 저장' : '저장')),
-                  ), // R-8 P01 · P09
-                  const SizedBox(height: 8),
-                  Text(
-                    localWrites
-                        ? '연습 모드 · 새로고침하면 지워져요. 실제 정보는 넣지 마세요.'
-                        : '저장하면 로컬 목업 서버(json-server)의 db.json에 기록돼요. 실제 은행·결제와는 연결되지 않습니다.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: finaciMuted),
-                  ),
-                ],
+                    if (_monthly)
+                      TextFormField(
+                        controller: _endDate,
+                        readOnly: true,
+                        decoration: _decoration(
+                          '반복 종료일',
+                          hint: 'YYYY-MM-DD',
+                          suffix: const Icon(Icons.event_outlined),
+                        ),
+                        onTap: () {
+                          final start = DateTime.tryParse(_date.text);
+                          _pickDate(
+                            _endDate,
+                            (start ?? base).add(const Duration(days: 1)),
+                          );
+                        },
+                        validator: _validateEndDate,
+                      ), // R-7 P07 · P05
+                    const SizedBox(height: 14),
+                    // 다크패턴 비교 (접힌 상태로 시작, 저장과 무관)
+                    DarkPatternDemo(
+                      plannedDate: _date.text.isEmpty ? null : _date.text,
+                    ),
+                    const SizedBox(height: 20),
+                    if (_saveError != null)
+                      Card(
+                        color: finaciAccentSurface,
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.error_outline_rounded,
+                            color: finaciAccentText,
+                          ),
+                          title: const Text('저장하지 못했어요'),
+                          subtitle: Text(_saveError!),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: saving ? null : _save,
+                      icon: saving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check_rounded),
+                      label: Text(
+                        saving ? '저장 중…' : (_editing ? '수정 저장' : '저장'),
+                      ),
+                    ), // R-8 P01 · P09
+                    const SizedBox(height: 8),
+                    Text(
+                      localWrites
+                          ? '연습 모드 · 새로고침하면 지워져요. 실제 정보는 넣지 마세요.'
+                          : '저장하면 로컬 목업 서버(json-server)의 db.json에 기록돼요. 실제 은행·결제와는 연결되지 않습니다.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: finaciMuted),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -124,7 +124,7 @@ flowchart TB
 | 검증 항목 | 결과 |
 |---|---|
 | flutter analyze | 0 issues |
-| flutter test | 22개 테스트 통과 |
+| flutter test | 23개 테스트 통과 |
 | flutter build web | 빌드 성공 |
 | 실기기 실행 | iPhone Chrome 기반 Flutter Web |
 | 사용자 리뷰 | 3명, 개선 전 버전 기준 |
@@ -177,7 +177,7 @@ Windows 환경에서 Flutter Web을 중심으로 개발 및 빌드를 진행했�
 | 추가 | 다중 통화 표시 | 원래 통화, KRW, VND, USD 기준으로 표시 통화를 전환 | Provider, 고정 예시 환율(KRW·VND), 외부 환율 API(USD) | 반영 완료 |
 | 추가 | 소수점 금액 입력 | 잘못된 금액으로 저장되는 문제를 방지하고 지원하지 않는 입력을 안내 | Form Validation | 부분 반영 |
 | 추가 | 출장비 및 선결제 관리 | 별도의 정산 상태와 데이터 구조가 필요하여 추후 확장 | — | 보류 |
-| 추가 | 오류가 난 입력 칸으로 바로 이동 | 칸마다 오류 안내문까지 구현, 포커스 이동은 다음 작업 | — | 보류 |
+| 추가 | 오류가 난 입력 칸으로 바로 이동 | 저장을 눌렀을 때 첫 오류 칸이 보이도록 화면을 올림 (동작 줄이기 설정이면 즉시 이동) | validateGranularly, Scrollable.ensureVisible | 반영 완료 (`v2.0` 이후, `v2.1`) |
 | 추가 | 실시간 환율의 전망 자동 반영 | 동일한 조건에서 계획을 비교할 수 있도록 고정 예시 환율 유지 | computeForecast | 미반영 |
 
 개선 작업은 Nielsen의 사용성 원칙 중 시스템 상태의 가시성(Visibility of System Status), 사용자 통제와 자유(User Control and Freedom), 오류 예방(Error Prevention), 심미적이고 미니멀한 디자인(Aesthetic and Minimalist Design)을 중심으로 진행했다.
@@ -251,6 +251,8 @@ flutter run -d chrome
 마스코트 이미지(assets/mascot/finaci-explaining.png)는 중간 프로젝트에서 생성형 AI 이미지 제작 도구를 활용하여 직접 생성한 시각 자산이다. 금융 서비스에서 느낄 수 있는 딱딱한 인상을 완화하고 사용자가 복잡한 금융 정보를 보다 친근하게 받아들일 수 있도록 돕는 것을 디자인 목표로 설정했다.
 
 기말 프로젝트에서는 중간 프로젝트에서 형성한 finaci의 브랜드 아이덴티티와 시각적 일관성을 유지하기 위해 기존 마스코트를 재사용했다. 수업에서 배운 일관성과 표준(Consistency and Standards), 미니멀한 디자인(Aesthetic and Minimalist Design) 원칙을 고려하여 마스코트가 핵심 금융 정보보다 과도하게 강조되지 않도록 하는 것을 디자인 기준으로 삼았다.
+
+앱의 ① 홈(‘무엇이 전망에 들어가나요?’ 카드)과 가상 스토어 페이지에 마스코트가 AI 생성물임을 표시했다.
 
 이미지 생성 과정에는 생성형 AI를 활용했으며, 서비스 콘셉트 설정, 이미지 활용 목적, 최종 이미지 선택 및 화면 구성에 대한 판단은 작성자가 담당했다.
 
