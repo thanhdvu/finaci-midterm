@@ -7,13 +7,15 @@
 
 **finaci** · 부제: 다국가·다중 통화 생활비 계획 도우미 · 카테고리: 금융
 
-**온라인 데모 (읽기 전용):** https://mockserver-eight.vercel.app — 커밋 `d386db9` 빌드. 5개 화면, 입력 검증, 다크패턴 예시, 급여 지연 비교는 그대로 볼 수 있다. 서버리스 함수는 디스크에 쓸 수 없어 저장·수정(POST·PATCH)은 403 "읽기 전용"으로 막아 두었다(`mock_server/api/server.js`). 저장·수정까지 확인하려면 6장처럼 로컬 json-server로 실행한다.
+**가상 스토어 페이지:** [docs/store-page.png](docs/store-page.png)
+
+**온라인 데모 (연습 모드):** https://mockserver-eight.vercel.app — 사용자 테스트용 빌드. 서버 자료는 읽기만 하고(`mock_server/api/server.js`는 POST·PATCH를 403으로 막는다), 등록·수정은 `--dart-define=DEMO_WRITE=local`로 방문자의 브라우저 메모리에만 저장한다. 새로고침하면 처음 자료로 돌아간다. json-server에 실제로 POST·PATCH하는 동작은 6장처럼 로컬에서 확인한다.
 
 TODO(작성자): 200–300자 소개. (누구의 어떤 순간을 바꾸는지, 한 번 등록한 예정 항목이 목록·전망에서 어떻게 다시 보이는지)
 
 | ① 현금흐름 홈 | ② 등록 · 수정 | ③ 예정 항목 목록 | ④ 목표일 전망 | ⑤ 급여 지연 비교 |
 |---|---|---|---|---|
-| TODO(작성자): 기말 화면 캡처 | TODO | TODO | TODO | TODO |
+| <img src="docs/screenshots/final/01-home.png" width="150" alt="현금흐름 홈"> | <img src="docs/screenshots/final/02e-register-filled.png" width="150" alt="등록"> | <img src="docs/screenshots/final/03b-list-after-post.png" width="150" alt="예정 항목 목록"> | <img src="docs/screenshots/final/04a-forecast.png" width="150" alt="목표일 전망"> | <img src="docs/screenshots/final/05b-delay-7days.png" width="150" alt="급여 지연 비교"> |
 
 > 중간고사 캡처(`docs/screenshots/finaci-*.png`)는 기말 기능의 증거로 쓰지 않는다. 기말 캡처는 `docs/screenshots/final/`에 새로 넣는다.
 
@@ -31,9 +33,9 @@ TODO(작성자): 200–300자 소개. (누구의 어떤 순간을 바꾸는지, 
 | StatelessWidget · StatefulWidget | `lib/screens/*.dart` | 입력 중 값·탭·필터는 각 화면 `State`의 `setState`, 표시용 카드는 Stateless |
 | Form · 입력 검증 | `lib/screens/d_register_screen.dart` | 유형·이름·금액(1 이상 정수)·통화·분류·예정일(기준일 다음 날부터)·반복 종료일. 잘못된 입력은 요청을 보내지 않음 |
 | FutureBuilder 4상태 | `lib/screens/a_list_screen.dart`, `b_detail_screen.dart`, `c_delay_screen.dart`, `e_forecast_screen.dart` | 로딩 · 오류(다시 시도) · 빈 상태 · 데이터 |
-| Provider (ChangeNotifier) | `lib/planner_store.dart`, `lib/main.dart` | 예정 항목·목표일·참고 환율 상태를 ①–⑤가 공유 |
+| Provider (ChangeNotifier) | `lib/planner_store.dart`, `lib/main.dart` | 예정 항목·목표일·표시 통화 상태를 ①–⑤가 공유 |
 | json-server 읽기 · 쓰기 | `lib/api.dart`, `mock_server/` | GET `/outlook` `/plannedPayments` `/demoAssumptions`, POST `/plannedPayments`, PATCH `/plannedPayments/{id}` |
-| 외부 공개 API | `lib/api.dart` `fetchReferenceRates` | open.er-api.com 참고 환율(키 없음). 전망 계산에는 쓰지 않고, 실패해도 원금과 전망은 유지 |
+| 외부 공개 API | `lib/api.dart` `fetchReferenceRates` | open.er-api.com USD 환율(키 없음). 금액 표시에만 쓰고, 실패해도 원금과 전망은 유지 |
 | 암묵적 애니메이션 + 동작 줄이기 | `lib/screens/e_forecast_screen.dart` (`AnimatedSwitcher`) | 목표일을 바꾸면 220ms 페이드. `MediaQuery.disableAnimationsOf`가 켜져 있으면 `Duration.zero` |
 | 다크패턴 예시 | `lib/screens/dark_pattern_demo.dart` | 미리 체크된 선택 vs 정직한 버전, 저장하지 않음 (5장) |
 
@@ -46,7 +48,7 @@ TODO(작성자): 200–300자 소개. (누구의 어떤 순간을 바꾸는지, 
      │                                  │  computeForecast(...)  ← lib/forecast.dart (순수 함수)
      │ 저장·수정 요청                     ▼
      └───────────────▶ PlannerApi (lib/api.dart) ──HTTP──▶ json-server (mock_server/db.json)
-                                        └──HTTP──▶ open.er-api.com (참고 환율, ④에서만)
+                                        └──HTTP──▶ open.er-api.com (USD 환율)
 ```
 
 TODO(작성자): 직접 그린 아키텍처 그림으로 바꾸고, 그림의 상자 이름이 위 파일·클래스 이름과 같은지 확인한다(가이드: 그리기 → 이해 → 코드와 확인).
@@ -55,21 +57,36 @@ TODO(작성자): 직접 그린 아키텍처 그림으로 바꾸고, 그림의 �
 
 | 화면 | 파일 | 하는 일 | 읽기 / 쓰기 |
 |---|---|---|---|
-| ① 현금흐름 홈 | `lib/screens/a_list_screen.dart` | 통화별 잔액, 계산한 목표일 예상 잔액, 예정 항목 | GET |
+| ① 현금흐름 홈 | `lib/screens/a_list_screen.dart` | 표시 통화 선택, 통화별 잔액, 계산한 목표일 예상 잔액, 예정 항목 | GET + 외부 API |
 | ② 예정 항목 등록 · 수정 | `lib/screens/d_register_screen.dart` | Form 검증, 다크패턴 예시 비교 | POST · PATCH |
 | ③ 예정 항목 목록 | `lib/screens/b_detail_screen.dart` | 기간 필터, 전망 반영/제외, 연필 버튼으로 수정 | GET |
-| ④ 목표일 전망 상세 | `lib/screens/e_forecast_screen.dart` | 현재→예상 분해, 반영/제외 이유, 목표일 변경, 참고 환율 | GET + 외부 API |
+| ④ 목표일 전망 상세 | `lib/screens/e_forecast_screen.dart` | 현재→예상 분해, 반영/제외 이유, 목표일 변경 | GET |
 | ⑤ 급여 지연 비교 | `lib/screens/c_delay_screen.dart` | 같은 규칙으로 정상/지연 두 전망 비교 | GET |
 
 화면 이동은 모두 `Navigator.push`이며 `lib/routes.dart`에 모았다.
 
 ## 5. 검증 · 피드백 · 한계 · 다크패턴
 
-**자동 확인** (2026-12-23, Codex 리뷰 반영 커밋 기준, Windows): `flutter analyze` 이슈 0 · `flutter test` 18개 통과 · `flutter build web` 성공. 커밋별 기록은 [docs/progress.md](docs/progress.md).
+**자동 확인** (2026-12-23, 사용성 개선 1차 반영, Windows): `flutter analyze` 이슈 0 · `flutter test` 22개 통과 · `flutter build web` 성공. 커밋별 기록은 [docs/progress.md](docs/progress.md).
 
 **실기기:** TODO(작성자) — 설치 사진과 30초 데모. 개발 PC에 Android SDK가 없어(2026-12-23 `flutter doctor`) 에뮬레이터·APK는 만들지 못했다. iPhone Safari에서 본 화면은 Flutter Web이며 네이티브 설치가 아니다.
 
-**사용자 리뷰 (2–3명):** TODO(작성자) — 익명 표기(사용자 A/B/C), 들은 말, 적용 / 보류 / 버림.
+**사용자 리뷰 (3명):** 친한 친구, 카페 사장님, 어머니에게 개선 전 버전을 보여 주고 의견을 들었다. 개선 1차 반영 후의 반응은 아직 받지 않았다.
+
+| 사용자 | 좋았던 점 | 어려웠던 점 |
+|---|---|---|
+| A · 친한 친구, 22세 베트남 유학생 (KRW·VND) | 두 통화와 알바비·지원금 일정을 함께 본다 | 첫 화면에 글자와 숫자가 많다. 카드·그래프를 눌러 보고 싶다 |
+| B · 카페 사장님, 미국 주식 (KRW·USD) | 예정 수입·지출을 한곳에서 본다 | 지금 쓸 수 있는 돈이 한눈에 안 보인다. 두 환율이 헷갈린다. 달러 소수점이 안 된다 |
+| C · 어머니, 국제기구 직원 (다통화·출장비) | 원래 통화 금액을 유지한다 | 보유금·예정 수입·선결제 구분이 필요하다. 눌리는 영역과 오류 칸이 잘 안 보인다 |
+
+다크패턴: 세 사람 모두 금액·날짜를 넣는 데 집중하면 미리 체크된 반복을 지나칠 것 같다고 했다. 직접 고르고 다음 예정일을 확인하는 방식을 유지한다.
+
+**개선 1차 (구현함, 실제 사용자 확인 전):**
+1. (P0) 핵심 숫자 중심의 시각적 위계, 부가 설명은 `ExpansionTile`로 접기
+2. (P0) 예상 잔액 카드에 `InkWell`을 적용해 누르면 전망 상세로 이동
+3. (P1) 저장 직후 잔액의 이전 → 이후를 `AnimatedSwitcher`·`AnimatedContainer`로 표시 (동작 줄이기면 애니메이션 없이)
+4. (P1) 그래프 막대를 누르면 `Tooltip`·`showModalBottomSheet`로 그날 내역 표시
+5. (추가 의견) 상단의 작은 통화 버튼으로 모든 금액을 원래 통화·KRW·VND·USD로 전환 (KRW·VND는 고정 예시 환율, USD는 open.er-api.com)
 
 **한계 (코드에서 확인한 것):**
 - 기준일을 2026-10-28로 고정했다. 오늘 날짜를 쓰면 시연 데이터 대부분이 과거가 된다.
@@ -102,7 +119,7 @@ flutter run -d chrome
 | Chrome · Windows · iOS 시뮬레이터 | `http://localhost:3000` | 기본값 |
 | Android 에뮬레이터 | `http://10.0.2.2:3000` | 기본값 |
 | 같은 Wi-Fi의 휴대폰 | `http://<PC_IPv4>:3000` | `--dart-define=API_BASE=http://<PC_IPv4>:3000` |
-| Vercel 온라인 데모 (읽기 전용) | 같은 도메인의 `/api` | `scripts/prepare-vercel.ps1` 후 `npx vercel --cwd mock_server --prod` |
+| Vercel 온라인 데모 (연습 모드) | 같은 도메인의 `/api` | `flutter build web --dart-define=API_BASE=/api --dart-define=DEMO_WRITE=local` 후 `build/web`을 `mock_server/public`에 복사, `npx vercel --cwd mock_server --prod` |
 
 상태 시연: `--dart-define=DEMO_STATE=loading` · `error` · `empty` · `rate-error`(④ 환율만 실패).
 확인 3종: `flutter analyze && flutter test && flutter build web` (테스트는 가짜 API를 써서 서버 없이 실행).

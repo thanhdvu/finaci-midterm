@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../forecast.dart';
+import '../currency_menu.dart';
 import '../planner_store.dart';
 import '../widgets.dart';
 
@@ -34,7 +35,10 @@ class _DelayScreenState extends State<DelayScreen> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: finaciCanvas,
-      appBar: AppBar(title: const Text('급여 지연 비교')), // C-1 P03
+      appBar: AppBar(
+        title: const Text('급여 지연 비교'),
+        actions: const [CurrencyMenu()],
+      ), // C-1 P03
       body: FutureBuilder<PlannerData>(
         future: store.loadFuture,
         builder: (context, snapshot) {
@@ -78,7 +82,7 @@ class _DelayScreenState extends State<DelayScreen> {
                     Text('예정 수입이 늦어지면?', style: text.headlineSmall),
                     const SizedBox(height: 4),
                     Text(
-                      '목표일 ${formatLongDate(store.goalDate)} 기준으로 두 전망을 같은 규칙으로 계산해 비교해요.',
+                      '목표일 ${formatLongDate(store.goalDate)} 기준',
                       style: text.bodyMedium?.copyWith(color: finaciMuted),
                     ),
                     const SizedBox(height: 14),
@@ -94,7 +98,7 @@ class _DelayScreenState extends State<DelayScreen> {
                           DropdownMenuItem(
                             value: l.key,
                             child: Text(
-                              '${formatShortDate(isoDate(l.date))} · ${l.payment.name} · ${formatMoney(l.payment.currency, l.payment.amount)}',
+                              '${formatShortDate(isoDate(l.date))} · ${l.payment.name} · ${context.money(l.payment.currency, l.payment.amount)}',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -135,14 +139,14 @@ class _DelayScreenState extends State<DelayScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              '${selected.payment.name} ${formatMoney(selected.payment.currency, selected.payment.amount)}: '
+                              '${selected.payment.name} ${context.money(selected.payment.currency, selected.payment.amount)}: '
                               '${formatShortDate(isoDate(selected.date))} → ${formatShortDate(isoDate(movedLine.date))}',
                             ),
                             const SizedBox(height: 4),
                             Text(
                               movedLine.included
                                   ? '늦어져도 목표일 전에 들어와 전망은 같아요. 다만 그 사이 지출이 먼저 나가면 중간 잔액은 줄 수 있어요.'
-                                  : '목표일 뒤로 밀려 전망에서 제외돼요. 목표일 예상 잔액이 ${formatMoney('KRW', -diff)} 줄어듭니다.',
+                                  : '목표일 뒤로 밀려 전망에서 제외돼요. 목표일 예상 잔액이 ${context.money('KRW', -diff)} 줄어듭니다.',
                               style: text.bodyMedium?.copyWith(
                                 color: movedLine.included
                                     ? finaciInk
@@ -163,11 +167,7 @@ class _DelayScreenState extends State<DelayScreen> {
                           children: [
                             FinaciMascot(size: 56),
                             SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                '등록한 예정 항목과 고정 예시 환율로 계산한 비교예요. 변동 지출·환율 변화·수수료는 넣지 않았고, 실제 AI 호출이나 금융 조언이 아닙니다.',
-                              ),
-                            ),
+                            Expanded(child: Text('고정 예시 환율 계산 · 금융 조언 아님')),
                           ],
                         ),
                       ),
@@ -266,7 +266,7 @@ class _ResultCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              formatMoney('KRW', krw),
+              context.money('KRW', krw),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: finaciInk,
                 fontWeight: FontWeight.w800,
@@ -282,8 +282,8 @@ class _ResultCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 gap >= 0
-                    ? '목표 ${formatMoney('KRW', target!)}보다 ${formatMoney('KRW', gap)} 여유'
-                    : '목표 ${formatMoney('KRW', target!)}보다 ${formatMoney('KRW', -gap)} 부족',
+                    ? '목표 ${context.money('KRW', target!)}보다 ${context.money('KRW', gap)} 여유'
+                    : '목표 ${context.money('KRW', target!)}보다 ${context.money('KRW', -gap)} 부족',
               ),
             ],
           ],

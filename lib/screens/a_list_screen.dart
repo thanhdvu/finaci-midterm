@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 
 import '../forecast.dart';
 import '../models.dart';
+import '../currency_menu.dart';
 import '../planner_store.dart';
 import '../routes.dart';
 import '../widgets.dart';
@@ -50,6 +51,7 @@ class _ListScreenState extends State<ListScreen> {
         ), // A-1 P04 · P08
         centerTitle: false,
         actions: [
+          const CurrencyMenu(),
           IconButton(
             tooltip: '새로 불러오기',
             onPressed: store.reload,
@@ -131,7 +133,9 @@ class _HomeContent extends StatelessWidget {
           projectedKrw: forecast.projectedKrw,
         );
         final scope = _ForecastScopeCard(rateLabel: rateLabel);
-        const actions = _HomeActions();
+        const actions = Column(
+          children: [_HomeActions(), SizedBox(height: 12), _AddAccountCard()],
+        );
 
         return Center(
           child: ConstrainedBox(
@@ -147,12 +151,12 @@ class _HomeContent extends StatelessWidget {
                         Text('내 현금흐름', style: textTheme.headlineMedium),
                         const SizedBox(height: 4),
                         Text(
-                          '여러 통화의 돈 흐름을 한곳에서 확인해요.\n현재는 VND·KRW 예시 데이터입니다.',
-                          style: textTheme.bodyMedium?.copyWith(
+                          '예시 데이터',
+                          style: textTheme.bodySmall?.copyWith(
                             color: finaciMuted,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         _BalanceCards(balances: data.balances), // A-2 P02 · P08
                       ],
                     ),
@@ -235,7 +239,7 @@ class _BalanceCards extends StatelessWidget {
             for (final balance in balances)
               SizedBox(
                 width: itemWidth,
-                height: 146,
+                height: 96,
                 child: Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -260,19 +264,12 @@ class _BalanceCards extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          balance.currency,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(color: finaciMuted),
-                        ),
                         const SizedBox(height: 8),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            formatMoney(balance.currency, balance.amount),
+                            context.money(balance.currency, balance.amount),
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
                                   color: finaciInk,
@@ -280,87 +277,35 @@ class _BalanceCards extends StatelessWidget {
                                 ),
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '입출금 계좌 · 예시',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(color: finaciMuted),
-                        ),
                       ],
                     ),
                   ),
                 ),
               ),
-            SizedBox(
-              width: columns == 2 ? constraints.maxWidth : itemWidth,
-              height: columns == 2 ? 88 : 146,
-              child: Card(
-                color: finaciSage,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('수업용 예시예요. 실제 계좌는 추가되지 않습니다.'),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: columns == 2
-                        ? const Row(
-                            children: [
-                              Icon(
-                                Icons.add_circle_outline,
-                                color: finaciPrimary,
-                              ),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '계좌 추가',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    SizedBox(height: 3),
-                                    Text('다른 국가 · 통화'),
-                                  ],
-                                ),
-                              ),
-                              Icon(
-                                Icons.chevron_right_rounded,
-                                color: finaciPrimary,
-                              ),
-                            ],
-                          )
-                        : const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.add_circle_outline,
-                                color: finaciPrimary,
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                '계좌 추가',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                              SizedBox(height: 3),
-                              Text('다른 국가 · 통화'),
-                            ],
-                          ),
-                  ),
-                ),
-              ),
-            ),
           ],
         );
       },
     );
   }
+}
+
+/// 예시 계좌 추가 타일. 핵심 숫자를 가리지 않게 화면 아래에 둔다.
+class _AddAccountCard extends StatelessWidget {
+  const _AddAccountCard();
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: finaciSage,
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      leading: const Icon(Icons.add_circle_outline, color: finaciPrimary),
+      title: const Text('계좌 추가'),
+      trailing: const Icon(Icons.chevron_right_rounded, color: finaciPrimary),
+      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('수업용 예시예요. 실제 계좌는 추가되지 않습니다.')),
+      ),
+    ),
+  );
 }
 
 class _ForecastCard extends StatelessWidget {
@@ -384,76 +329,221 @@ class _ForecastCard extends StatelessWidget {
     // 예상: 예정 항목에서 계산한 막대 · 실제: 서버에 기록된 과거 잔액(고정 예시)
     final points = isForecast ? _barsFrom(forecast) : data.actualTimeline;
     final balance = isForecast ? forecast.projectedKrw : forecast.currentKrw;
+    final text = Theme.of(context).textTheme;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '날짜별 잔액 · KRW 환산',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              isForecast
-                  ? '목표일까지 예상 · ${formatLongDate(isoDate(forecast.goalDate))}'
-                  : '기준일까지 실제 · 예시 기록',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: finaciMuted),
-            ),
-            const SizedBox(height: 14),
-            SegmentedButton<_BalanceMode>(
-              segments: const [
-                ButtonSegment(value: _BalanceMode.forecast, label: Text('예상')),
-                ButtonSegment(value: _BalanceMode.actual, label: Text('실제')),
-              ],
-              selected: {mode},
-              onSelectionChanged: (selected) => onModeChanged(selected.first),
-            ), // A-3 P01
-            const SizedBox(height: 18),
-            Semantics(
-              label: isForecast
-                  ? '목표일 예상 잔액 ${formatMoney('KRW', balance)}, 보장 잔액 아님'
-                  : '현재 잔액 ${formatMoney('KRW', balance)}',
-              excludeSemantics: true,
-              child: Text(
-                formatMoney('KRW', balance),
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: finaciInk,
-                  fontWeight: FontWeight.w800,
+      clipBehavior: Clip.antiAlias,
+      // 카드 자체가 버튼: 누르면 ④ 전망 상세. 안쪽의 선택 버튼·막대는 자기 동작을 한다.
+      child: InkWell(
+        key: const ValueKey('forecast-card'),
+        onTap: () => openForecast(context),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isForecast ? '목표일 예상 잔액' : '현재 잔액',
+                      style: text.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    '자세히',
+                    style: text.labelLarge?.copyWith(color: finaciPrimary),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: finaciPrimary),
+                ],
+              ),
+              Text(
+                isForecast
+                    ? '${formatLongDate(isoDate(forecast.goalDate))} · ${context.watch<PlannerStore>().displayCurrency ?? 'KRW'} 환산'
+                    : '기준일까지 실제 · 예시 기록',
+                style: text.bodySmall?.copyWith(color: finaciMuted),
+              ),
+              const SizedBox(height: 8),
+              Semantics(
+                label: isForecast
+                    ? '목표일 예상 잔액 ${context.money('KRW', balance)}, 보장 잔액 아님'
+                    : '현재 잔액 ${context.money('KRW', balance)}',
+                excludeSemantics: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    context.money('KRW', balance),
+                    style: text.displaySmall?.copyWith(
+                      color: finaciInk,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isForecast
-                  ? '현재 ${formatMoney('KRW', forecast.currentKrw)} + 반영 항목 ${forecast.included.length}건 · 예상값이며 보장 잔액이 아닙니다.'
-                  : '계좌별 잔액을 고정 예시 환율로 합친 값입니다.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: finaciAccentText),
-            ), // A-4 P01 · P05
-            const SizedBox(height: 18),
-            _TimelineBars(points: points), // A-4 P01 · P08
-            const SizedBox(height: 10),
-            Text(
-              '$rateLabel · ${formatLongDate(isoDate(forecast.baseDate))} 기준',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: finaciMuted),
-            ),
-          ],
+              const SizedBox(height: 4),
+              if (isForecast)
+                Text(
+                  '지금 ${context.money('KRW', forecast.currentKrw)} · 보장 금액 아님',
+                  style: text.titleMedium?.copyWith(color: finaciAccentText),
+                ), // A-4 P01 · P05
+              const _ChangeNotice(),
+              const SizedBox(height: 14),
+              SegmentedButton<_BalanceMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: _BalanceMode.forecast,
+                    label: Text('예상'),
+                  ),
+                  ButtonSegment(value: _BalanceMode.actual, label: Text('실제')),
+                ],
+                selected: {mode},
+                onSelectionChanged: (selected) => onModeChanged(selected.first),
+              ), // A-3 P01
+              const SizedBox(height: 14),
+              _TimelineBars(
+                points: points,
+                forecast: isForecast ? forecast : null,
+              ), // A-4 P01 · P08
+              const SizedBox(height: 6),
+              Text(
+                '막대를 누르면 그날의 내역을 볼 수 있어요.',
+                style: text.bodySmall?.copyWith(color: finaciMuted),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// 저장 직후 예상 잔액이 얼마에서 얼마로 바뀌었는지 보여 준다.
+/// 왜 움직이나: 숫자만 바뀌면 저장이 반영됐는지 놓치기 쉽다.
+/// 동작 줄이기를 켜면 같은 내용을 애니메이션 없이 보여 준다.
+class _ChangeNotice extends StatelessWidget {
+  const _ChangeNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final change = context.select<PlannerStore, BalanceChange?>(
+      (s) => s.lastChange,
+    );
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 260);
+    final diff = change == null ? 0 : change.after - change.before;
+    return AnimatedSwitcher(
+      duration: duration,
+      child: change == null
+          ? const SizedBox(width: double.infinity)
+          : AnimatedContainer(
+              key: ValueKey('${change.name}-${change.before}-${change.after}'),
+              duration: duration,
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              decoration: BoxDecoration(
+                color: finaciCream,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        '${change.name} 저장 (${'${diff < 0 ? '−' : '+'}${context.money('KRW', diff.abs())}'})\n${context.money('KRW', change.before)} → ${context.money('KRW', change.after)}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '변화 알림 닫기',
+                    onPressed: context.read<PlannerStore>().dismissChange,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+/// 막대 하나를 누르면 그 날짜의 잔액과, 직전 막대 이후의 수입·지출을 보여 준다.
+void _showPointSheet(
+  BuildContext context,
+  BalancePoint bar,
+  Forecast? forecast,
+  int index,
+) {
+  final point = forecast?.points[index];
+  final lines = point == null || index == 0
+      ? const <ForecastLine>[]
+      : forecast!.included
+            .where(
+              (l) =>
+                  l.date.isAfter(forecast.points[index - 1].date) &&
+                  !l.date.isAfter(point.date),
+            )
+            .toList();
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) {
+      final text = Theme.of(context).textTheme;
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            children: [
+              Text(
+                point == null
+                    ? '${bar.label} 실제 잔액(예시 기록)'
+                    : '${formatLongDate(isoDate(point.date))} 예상 잔액',
+                style: text.titleMedium,
+              ),
+              Text(
+                context.money('KRW', point?.krw ?? bar.amount),
+                style: text.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (point != null && index == 0) const Text('기준일의 현재 잔액이에요.'),
+              if (point != null && index > 0) ...[
+                const SizedBox(height: 8),
+                Text('직전 막대 이후 ${lines.length}건', style: text.labelLarge),
+                for (final line in lines)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(line.payment.name),
+                    subtitle: Text(formatShortDate(isoDate(line.date))),
+                    trailing: Text(
+                      '${line.krw! < 0 ? '−' : '+'}${context.money('KRW', line.krw!.abs())}',
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _TimelineBars extends StatelessWidget {
-  const _TimelineBars({required this.points});
+  const _TimelineBars({required this.points, this.forecast});
   final List<BalancePoint> points;
+
+  /// 예상 보기일 때만 값이 있다. 막대를 눌렀을 때 내역을 찾는다.
+  final Forecast? forecast;
 
   @override
   Widget build(BuildContext context) {
@@ -464,32 +554,40 @@ class _TimelineBars extends StatelessWidget {
         children: [
           for (final (index, point) in points.indexed)
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      height: point.barHeight.toDouble(),
-                      decoration: BoxDecoration(
-                        color: index == points.length - 1
-                            ? finaciPositive
-                            : finaciOlive.withValues(alpha: 0.82),
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(8),
+              child: Tooltip(
+                message: '${point.label} ${context.money('KRW', point.amount)}',
+                child: InkWell(
+                  key: ValueKey('bar-$index'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _showPointSheet(context, point, forecast, index),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Container(
+                          height: point.barHeight.toDouble(),
+                          decoration: BoxDecoration(
+                            color: index == points.length - 1
+                                ? finaciPositive
+                                : finaciOlive.withValues(alpha: 0.82),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(8),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 8),
+                        Text(
+                          point.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelSmall?.copyWith(color: finaciMuted),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      point.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelSmall?.copyWith(color: finaciMuted),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -594,7 +692,7 @@ class _PaymentTile extends StatelessWidget {
         '${formatShortDate(isoDate(line.date))} · ${payment.source}',
       ),
       trailing: Text(
-        '${income ? '+' : '−'}${formatMoney(payment.currency, payment.amount)}',
+        '${income ? '+' : '−'}${context.money(payment.currency, payment.amount)}',
         style: TextStyle(color: color, fontWeight: FontWeight.w700),
       ),
     );
@@ -643,7 +741,7 @@ class _SavingsGoalCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${formatMoney(goal.currency, goal.savedAmount)} / ${formatMoney(goal.currency, goal.targetAmount)}',
+              '${context.money(goal.currency, goal.savedAmount)} / ${context.money(goal.currency, goal.targetAmount)}',
               style: Theme.of(
                 context,
               ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
@@ -662,8 +760,8 @@ class _SavingsGoalCard extends StatelessWidget {
             Text(
               goal.currency == 'KRW'
                   ? (gap >= 0
-                        ? '예상 잔액 기준 목표보다 ${formatMoney('KRW', gap)} 여유'
-                        : '예상 잔액 기준 목표까지 ${formatMoney('KRW', -gap)} 부족')
+                        ? '예상 잔액 기준 목표보다 ${context.money('KRW', gap)} 여유'
+                        : '예상 잔액 기준 목표까지 ${context.money('KRW', -gap)} 부족')
                   : '목표일 ${formatLongDate(goal.dueDate)}',
               style: Theme.of(
                 context,
@@ -688,38 +786,28 @@ class _ForecastScopeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Card(
       color: finaciAccentSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const FinaciMascot(size: 68),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'finaci의 안내',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: finaciPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '등록한 예정 수입·지출 중 목표일 전 항목만 더해요. 외화는 $rateLabel 같은 고정 예시 환율로 환산합니다. 변동 지출, 환율 변화, 환전 수수료와 미입력 항목은 제외했어요.',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: finaciInk),
-                  ),
-                ],
-              ),
-            ),
-          ],
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        leading: const FinaciMascot(size: 36),
+        title: Text(
+          '무엇이 전망에 들어가나요?',
+          style: text.titleSmall?.copyWith(
+            color: finaciPrimary,
+            fontWeight: FontWeight.w700,
+          ),
         ),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        children: [
+          Text(
+            '등록한 예정 수입·지출 중 목표일 전 항목만 더해요. 외화는 $rateLabel 같은 고정 예시 환율로 환산합니다. 변동 지출, 환율 변화, 환전 수수료와 미입력 항목은 제외했어요.',
+            style: text.bodySmall?.copyWith(color: finaciInk),
+          ),
+        ],
       ),
     ); // A-6 P01 · P05 · P08
   }

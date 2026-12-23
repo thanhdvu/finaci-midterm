@@ -2,13 +2,16 @@
 //
 // 한 번 저장한 예정 항목을 ①·③·④·⑤가 같은 목록으로 본다(P06·P07: 재입력 없음).
 // 공유하는 상태: 예정 항목, 현재 잔액(outlook), 기준일·고정 환율, 선택한 목표일,
-//               참고 환율의 기준 통화와 결과, 마지막으로 등록한 항목.
+//               표시 통화와 USD 환율, 마지막으로 등록한 항목.
 // 화면 안에서만 쓰는 선택(탭, 필터, 입력 중 값)은 각 StatefulWidget의 setState로 둔다.
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'api.dart';
 import 'forecast.dart';
 import 'models.dart';
+import 'widgets.dart';
 
 class PlannerData {
   const PlannerData({
@@ -20,6 +23,19 @@ class PlannerData {
   final OutlookSnapshot? outlook;
   final List<PlannedPayment> payments;
   final DemoAssumptions assumptions;
+}
+
+/// 저장 직전과 직후의 목표일 예상 잔액. ① 카드와 저장 안내에서 보여 준다.
+class BalanceChange {
+  const BalanceChange({
+    required this.name,
+    required this.before,
+    required this.after,
+  });
+
+  final String name;
+  final int before;
+  final int after;
 }
 
 class PlannerStore extends ChangeNotifier {
@@ -49,11 +65,13 @@ class PlannerStore extends ChangeNotifier {
     _data = data;
     _goalDate ??= data.assumptions.goalDate;
     notifyListeners();
+    unawaited(loadUsdRate());
     return data;
   }
 
   // STATE: 다시 시도 → ①·③·④의 FutureBuilder가 로딩부터 다시 그린다
   void reload() {
+    _lastChange = null;
     _loadFuture = _load();
     notifyListeners();
   }
@@ -73,6 +91,7 @@ class PlannerStore extends ChangeNotifier {
   void setGoalDate(String value) {
     if (value == _goalDate) return;
     _goalDate = value;
+    _lastChange = null; // 목표일이 바뀌면 이전 비교는 맞지 않는다.
     notifyListeners();
   }
 
@@ -97,6 +116,21 @@ class PlannerStore extends ChangeNotifier {
   /// 방금 등록한 항목 id. ③·④에서 같은 항목을 강조해 찾게 한다.
   int? get lastAddedId => _lastAddedId;
 
+  BalanceChange? _lastChange;
+  BalanceChange? get lastChange => _lastChange;
+
+  void dismissChange() {
+    _lastChange = null;
+    notifyListeners();
+  }
+
+  void _recordChange(String name, int? before) {
+    final after = forecast()?.projectedKrw;
+    _lastChange = before == null || after == null
+        ? null
+        : BalanceChange(name: name, before: before, after: after);
+  }
+
   // STATE: 저장 성공 → 예정 항목 목록에 추가 → ①·③·④·⑤ 다시 그림
   Future<PlannedPayment> addPayment(PaymentDraft draft) async {
     if (_saving) throw const ApiException('저장 중입니다. 잠시만 기다려 주세요.');
@@ -104,6 +138,7 @@ class PlannerStore extends ChangeNotifier {
     notifyListeners();
     try {
       final saved = await _api.createPlannedPayment(draft);
+      final before = forecast()?.projectedKrw;
       final data = _data;
       if (data != null) {
         _data = PlannerData(
@@ -113,6 +148,7 @@ class PlannerStore extends ChangeNotifier {
         );
       }
       _lastAddedId = saved.id;
+      _recordChange(saved.name, before);
       return saved;
     } finally {
       _saving = false;
@@ -128,6 +164,7 @@ class PlannerStore extends ChangeNotifier {
     notifyListeners();
     try {
       final saved = await _api.updatePlannedPayment(id, draft);
+      final before = forecast()?.projectedKrw;
       final data = _data;
       if (data != null) {
         _data = PlannerData(
@@ -136,6 +173,7 @@ class PlannerStore extends ChangeNotifier {
           assumptions: data.assumptions,
         );
       }
+      _recordChange(saved.name, before);
       return saved;
     } finally {
       _saving = false;
@@ -143,24 +181,47 @@ class PlannerStore extends ChangeNotifier {
     }
   }
 
-  // ── ④ 참고 환율 (외부 API) ──────────────────────────────────────────────
-  String _rateBase = 'KRW';
-  String get rateBase => _rateBase;
-  Future<ReferenceRates>? _ratesFuture;
+  // ── 표시 통화 (모든 화면이 공유) ─────────────────────────────────────
+  String? _displayCurrency;
 
-  Future<ReferenceRates> get ratesFuture =>
-      _ratesFuture ??= _api.fetchReferenceRates(_rateBase);
+  /// null이면 원래 통화 그대로.
+  String? get displayCurrency => _displayCurrency;
 
-  // STATE: 기준 통화 변경 또는 다시 시도 → ④ 참고 환산 카드만 다시 요청
-  void setRateBase(String base) {
-    if (base == _rateBase && _ratesFuture != null) return;
-    _rateBase = base;
-    _ratesFuture = _api.fetchReferenceRates(base);
+  // STATE: 상단 통화 버튼 → 모든 화면의 금액 표시가 바뀐다(저장 값은 그대로)
+  void setDisplayCurrency(String? value) {
+    _displayCurrency = value;
     notifyListeners();
   }
 
-  void retryRates() {
-    _ratesFuture = _api.fetchReferenceRates(_rateBase);
+  // ── 외부 API: USD 환율 ─────────────────────────────────────────────────
+  double? _krwPerUsd;
+  double? get krwPerUsd => _krwPerUsd;
+
+  /// 실패해도 화면은 그대로 둔다(USD 선택만 막힌다).
+  Future<void> loadUsdRate() async {
+    try {
+      final rates = await _api.fetchReferenceRates('KRW');
+      _krwPerUsd = rates.toBase('USD', 1);
+    } on ApiException {
+      _krwPerUsd = null;
+    }
     notifyListeners();
+  }
+
+  double? _krwPer(String currency) =>
+      assumptions.krwPerUnit[currency]?.toDouble() ??
+      (currency == 'USD' ? _krwPerUsd : null);
+
+  /// 선택한 표시 통화로 쓴 금액. 환율을 모르면 원래 통화 그대로 보여 준다.
+  String money(String currency, int amount) {
+    final target = _displayCurrency ?? currency;
+    final from = _krwPer(currency);
+    final to = _krwPer(target);
+    if (target == currency || from == null || to == null) {
+      return amount < 0
+          ? '−${formatMoney(currency, -amount)}'
+          : formatMoney(currency, amount);
+    }
+    return formatApprox(target, amount * from / to);
   }
 }

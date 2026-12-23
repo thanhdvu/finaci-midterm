@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'api.dart';
 import 'planner_store.dart';
 import 'screens/a_list_screen.dart';
 import 'widgets.dart';
@@ -64,14 +65,23 @@ class FinaciApp extends StatelessWidget {
           side: const BorderSide(color: finaciBorder),
           selectedColor: finaciSage,
           backgroundColor: finaciSurface,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(
+            fontFamily: 'NotoSansKR',
+            fontWeight: FontWeight.w600,
+            color: finaciInk,
+          ),
         ),
       ), // S-2 P04
       home: const ListScreen(),
     );
     final injected = store;
     return injected == null
-        ? ChangeNotifierProvider(create: (_) => PlannerStore(), child: app)
+        ? ChangeNotifierProvider(
+            create: (_) => localWrites
+                ? PlannerStore(api: LocalWritePlannerApi())
+                : PlannerStore(),
+            child: app,
+          )
         : ChangeNotifierProvider.value(value: injected, child: app); // S-3
   }
 }

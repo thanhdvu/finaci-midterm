@@ -42,6 +42,10 @@ String get apiBase {
   return 'http://localhost:3000';
 }
 
+/// 공개 데모(읽기 전용 서버)에서 사용자 테스트를 할 때만 켠다.
+///   --dart-define=DEMO_WRITE=local → 등록·수정을 서버로 보내지 않고 이 브라우저 메모리에만 둔다.
+const localWrites = String.fromEnvironment('DEMO_WRITE') == 'local';
+
 const rateApiBase = 'https://open.er-api.com/v6/latest';
 
 /// loading(=slow) · error · empty · rate-error — 그 외 값이면 평소처럼 요청한다.
@@ -223,5 +227,48 @@ class HttpPlannerApi extends PlannerApi {
       debugPrint('[JSON 오류] $url — $e');
       throw const ApiException('자료를 표시하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
+  }
+}
+
+/// 읽기는 서버에서, 쓰기는 메모리에서 처리하는 연습용 API. 새로고침하면 처음 자료로 돌아간다.
+class LocalWritePlannerApi extends HttpPlannerApi {
+  LocalWritePlannerApi({super.client});
+
+  final _written = <int, PlannedPayment>{};
+  final _known = <int>{};
+
+  @override
+  Future<List<PlannedPayment>> fetchPlannedPayments() async {
+    final server = await super.fetchPlannedPayments();
+    _known.addAll(server.map((p) => p.id));
+    return [
+      for (final p in server) _written[p.id] ?? p,
+      for (final p in _written.values)
+        if (!server.any((s) => s.id == p.id)) p,
+    ];
+  }
+
+  @override
+  Future<PlannedPayment> createPlannedPayment(PaymentDraft draft) async {
+    final ids = {..._known, ..._written.keys};
+    final id = ids.fold<int>(0, (max, i) => i > max ? i : max) + 1;
+    return _keep(id, draft);
+  }
+
+  @override
+  Future<PlannedPayment> updatePlannedPayment(
+    int id,
+    PaymentDraft draft,
+  ) async {
+    if (!_known.contains(id) && !_written.containsKey(id)) {
+      throw const ApiException('수정할 항목을 찾지 못했습니다. 목록을 새로 불러와 주세요.');
+    }
+    return _keep(id, draft);
+  }
+
+  PlannedPayment _keep(int id, PaymentDraft draft) {
+    final saved = PlannedPayment.fromJson({...draft.toJson(), 'id': id});
+    if (saved == null) throw const ApiException('입력한 값을 확인해 주세요.');
+    return _written[id] = saved;
   }
 }

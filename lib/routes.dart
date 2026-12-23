@@ -8,8 +8,10 @@
 //   ④ 목표일 전망 상세 (ForecastScreen)   ← ① 전망 탭 · ①/③ 항목 탭
 //   ⑤ 급여 지연 비교 (DelayScreen)        ← ① · ④
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'models.dart';
+import 'planner_store.dart';
 import 'screens/b_detail_screen.dart';
 import 'screens/c_delay_screen.dart';
 import 'screens/d_register_screen.dart';
@@ -44,11 +46,14 @@ Future<void> _openRegister(
   NavigatorState nav,
   ScaffoldMessengerState messenger,
 ) async {
+  final store = nav.context.read<PlannerStore>();
   final saved = await _push<bool>(nav, const RegisterScreen(), '/register');
   if (saved == true && nav.mounted) {
     messenger.showSnackBar(
       SnackBar(
-        content: const Text('저장했어요. 목록과 전망에서 같은 항목을 확인할 수 있어요.'),
+        content: Text(
+          '저장했어요. ${_changeText(store) ?? '목록과 전망에서 같은 항목을 확인할 수 있어요.'}',
+        ),
         action: SnackBarAction(
           label: '목록 보기',
           onPressed: () => _push<void>(nav, const DetailScreen(), '/payments'),
@@ -58,10 +63,18 @@ Future<void> _openRegister(
   }
 }
 
+/// 저장 직후 안내: 다른 화면으로 가지 않아도 예상 잔액이 어떻게 바뀌었는지 알려 준다.
+String? _changeText(PlannerStore store) {
+  final change = store.lastChange;
+  if (change == null) return null;
+  return '목표일 예상 ${store.money('KRW', change.before)} → ${store.money('KRW', change.after)}';
+}
+
 /// ② 수정 모드: 이미 있는 항목을 채운 채로 열고, 저장하면 PATCH로 그 항목만 바꾼다.
 Future<void> openEdit(BuildContext context, PlannedPayment payment) async {
   final nav = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  final store = context.read<PlannerStore>();
   final saved = await _push<bool>(
     nav,
     RegisterScreen(initial: payment),
@@ -69,7 +82,11 @@ Future<void> openEdit(BuildContext context, PlannedPayment payment) async {
   );
   if (saved == true && nav.mounted) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('수정했어요. 목록과 전망을 새 값으로 다시 계산했어요.')),
+      SnackBar(
+        content: Text(
+          '수정했어요. ${_changeText(store) ?? '목록과 전망을 새 값으로 다시 계산했어요.'}',
+        ),
+      ),
     );
   }
 }

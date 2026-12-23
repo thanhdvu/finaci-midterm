@@ -449,18 +449,21 @@ void main() {
     expect(find.text('₩2,170,000'), findsWidgets);
   });
 
-  testWidgets('④ 환율 API가 실패해도 원래 금액과 전망은 남는다', (tester) async {
+  testWidgets('① 환율 API가 실패해도 전망은 남고, ④는 원래 금액을 보여 준다', (tester) async {
     _setSize(tester, const Size(430, 2200));
     final api = FakeApi(ratesError: true);
     await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('표시 통화 바꾸기'));
+    await tester.pumpAndSettle();
+    expect(find.text('환율을 받지 못했어요'), findsOneWidget);
+    expect(find.text('환율 다시 받기'), findsOneWidget);
+    await tester.tap(find.text('원래 통화'));
+    await tester.pumpAndSettle();
     await _tapText(tester, '목표일 전망 근거 보기');
 
-    expect(find.textContaining('참고 환율을 받지 못했습니다.'), findsOneWidget);
-    expect(find.text('환율 다시 받기'), findsOneWidget);
     expect(find.text('+₫7,000,000'), findsOneWidget); // 원래 통화 금액
     expect(find.text('₩1,970,000'), findsWidgets); // 고정 환율 전망
-    expect(find.textContaining('현재 잔액 참고 환산'), findsNothing);
   });
 
   testWidgets('⑤ 2/25 급여가 7일 늦으면 목표일 전망에서 빠진다', (tester) async {
@@ -489,5 +492,67 @@ void main() {
     final forecastCard = tester.getTopLeft(find.byType(Card).first);
     final goalTitle = tester.getTopLeft(find.text('다음 학기 등록금'));
     expect(goalTitle.dx, greaterThan(forecastCard.dx + 500));
+  });
+
+  testWidgets('① 예상 잔액 카드를 누르면 ④ 전망 상세가 열린다', (tester) async {
+    _setSize(tester, const Size(430, 1000));
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: FakeApi())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('목표일 예상 잔액'));
+    await tester.pumpAndSettle();
+    expect(find.text('목표일 전망'), findsOneWidget);
+  });
+
+  testWidgets('① 그래프 막대를 누르면 그날의 예상 잔액이 열린다', (tester) async {
+    _setSize(tester, const Size(430, 1000));
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: FakeApi())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bar-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('기준일의 현재 잔액이에요.'), findsOneWidget);
+    expect(find.text('목표일 전망'), findsNothing);
+  });
+
+  testWidgets('① 저장 직후 이전 → 이후 예상 잔액을 보여 주고 닫을 수 있다', (tester) async {
+    _setSize(tester, const Size(430, 1400));
+    final store = PlannerStore(api: FakeApi());
+    await tester.pumpWidget(FinaciApp(store: store));
+    await tester.pumpAndSettle();
+    await store.addPayment(
+      const PaymentDraft(
+        type: 'income',
+        name: '장학금',
+        category: '장학금',
+        amount: 200000,
+        currency: 'KRW',
+        date: '2026-10-30',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('장학금 저장 (+₩200,000)\n₩1,970,000 → ₩2,170,000'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('변화 알림 닫기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('장학금 저장'), findsNothing);
+  });
+
+  testWidgets('표시 통화를 VND로 바꾸면 모든 금액이 동으로, 원래 통화로 돌리면 그대로', (tester) async {
+    _setSize(tester, const Size(430, 1000));
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: FakeApi())));
+    await tester.pumpAndSettle();
+    Future<void> choose(String item) async {
+      await tester.tap(find.byTooltip('표시 통화 바꾸기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('VND ₫');
+    expect(find.text('₫39,400,000'), findsWidgets); // ₩1,970,000 × 20
+    expect(find.text('₩1,970,000'), findsNothing);
+    await choose('원래 통화');
+    expect(find.text('₩1,970,000'), findsWidgets);
   });
 }

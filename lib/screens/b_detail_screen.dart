@@ -16,6 +16,7 @@ import 'package:provider/provider.dart';
 
 import '../forecast.dart';
 import '../models.dart';
+import '../currency_menu.dart';
 import '../planner_store.dart';
 import '../routes.dart';
 import '../widgets.dart';
@@ -60,6 +61,7 @@ class _DetailScreenState extends State<DetailScreen> {
               Text('예정 항목'),
             ],
           ), // B-1 P03 · P04
+          actions: const [CurrencyMenu()],
           bottom: TabBar(
             tabs: [
               for (final range in _ScheduleRange.values) Tab(text: range.label),
@@ -314,7 +316,7 @@ class PaymentLineTile extends StatelessWidget {
     final color = income ? finaciPositive : finaciAccentText;
     final statusText = line.included ? '전망 반영' : '전망 제외';
     final amount =
-        '${income ? '+' : '−'}${formatMoney(payment.currency, payment.amount)}';
+        '${income ? '+' : '−'}${context.money(payment.currency, payment.amount)}';
     final krw = line.krw;
     return Semantics(
       label:
@@ -368,7 +370,10 @@ class PaymentLineTile extends StatelessWidget {
                   amount,
                   style: TextStyle(color: color, fontWeight: FontWeight.w700),
                 ),
-                if (showKrw && krw != null && payment.currency != 'KRW')
+                if (showKrw &&
+                    krw != null &&
+                    payment.currency != 'KRW' &&
+                    context.watch<PlannerStore>().displayCurrency == null)
                   Text(
                     '≈ ${formatSignedKrw(krw)}',
                     style: Theme.of(
@@ -435,7 +440,7 @@ class _OutlookNotes extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    formatMoney('KRW', forecast.projectedKrw),
+                    context.money('KRW', forecast.projectedKrw),
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       color: finaciInk,
                       fontWeight: FontWeight.w800,
@@ -459,9 +464,7 @@ class _OutlookNotes extends StatelessWidget {
           child: ListTile(
             leading: Icon(Icons.info_outline_rounded, color: finaciAccentText),
             title: Text('전망에 포함되는 범위'),
-            subtitle: Text(
-              '기준일 다음 날부터 목표일까지 예정된 항목만 더해요. 목표일 이후 항목은 제외로 표시합니다. 보장 잔액이 아니며 변동 지출, 환율 변화, 환전 수수료와 미입력 항목은 제외합니다.',
-            ),
+            subtitle: Text('목표일 전 예정 항목만 더해요. 보장 잔액이 아닙니다.'),
           ),
         ), // B-5 P01 · P05
       ],

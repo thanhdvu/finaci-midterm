@@ -189,6 +189,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     Widget? prefix,
     Widget? suffix,
   }) => InputDecoration(
+    errorMaxLines: 3,
     labelText: label,
     hintText: hint,
     prefixIcon: prefix,
@@ -231,7 +232,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ? (widget.initial?.repeat == PaymentRepeat.monthly
                               ? '매월 반복 항목이에요. 저장하면 이 회차만이 아니라 모든 회차가 함께 바뀌고, 목록과 전망도 다시 계산돼요.'
                               : '저장하면 이 항목의 값이 바뀌고, 목록과 전망이 새 값으로 다시 계산돼요.')
-                        : '한 번 등록하면 목록과 목표일 전망에서 같은 항목으로 다시 보여 줘요.',
+                        : '한 번 등록하면 전망에도 바로 반영돼요.',
                     style: Theme.of(
                       context,
                     ).textTheme.bodyMedium?.copyWith(color: finaciMuted),
@@ -427,7 +428,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ), // R-8 P01 · P09
                   const SizedBox(height: 8),
                   Text(
-                    '저장하면 로컬 목업 서버(json-server)의 db.json에 기록돼요. 실제 은행·결제와는 연결되지 않습니다.',
+                    localWrites
+                        ? '연습 모드 · 새로고침하면 지워져요. 실제 정보는 넣지 마세요.'
+                        : '저장하면 로컬 목업 서버(json-server)의 db.json에 기록돼요. 실제 은행·결제와는 연결되지 않습니다.',
                     textAlign: TextAlign.center,
                     style: Theme.of(
                       context,
