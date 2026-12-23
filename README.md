@@ -148,6 +148,7 @@ Windows 환경에서 Flutter Web을 중심으로 개발 및 빌드를 진행했�
 
 - 실기기 실행 화면: [iPhone Chrome 화면 캡처](docs/screenshots/final/iphone-home.png) (기기를 외부에서 찍은 사진이 아니라 iPhone에서 저장한 캡처)
 - 30초 데모 영상: [iPhone 화면 녹화](docs/video/final/iphone-demo-30s.mp4) (1.3배속, 일부 구간 잘라냄). 두 자료는 제출 자료에도 따로 첨부한다.
+- 홈 화면에 추가한 웹 앱: [설치 아이콘](docs/screenshots/final/iphone-installed-icon.png) · [아이콘에서 실행하는 영상](docs/video/final/iphone-install-demo.mp4) (약 25초, 빈 로딩 구간과 알림 구간을 잘라내고 다른 앱은 흐리게 처리). 네이티브 설치가 아니라 Flutter Web을 홈 화면에 추가한 것이다.
 - 온라인 데모: https://mockserver-eight.vercel.app
 - 실행 환경: Windows / Flutter Web / iPhone Chrome
 
