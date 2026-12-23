@@ -5,7 +5,7 @@
   "engines": {
     "node": ">=22 <25"
   },
-  "description": "GAI3008 기말 목업 서버 (json-server 0.17.4, 앱은 GET + POST /plannedPayments 사용)",
+  "description": "GAI3008 기말 목업 서버 (json-server 0.17.4, 앱은 GET · POST · PATCH /plannedPayments 사용)",
   "scripts": {
     "start": "json-server --watch db.json --port 3000 --host 0.0.0.0",
     "mock": "json-server --watch db.json --port 3000 --host 0.0.0.0",

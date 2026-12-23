@@ -94,6 +94,24 @@ class FakeApi extends PlannerApi {
     return saved;
   }
 
+  final List<(int, PaymentDraft)> patched = [];
+
+  /// 설정하면 PATCH 응답을 이 Future가 끝날 때까지 늦춘다 (두 번 누르기 확인용).
+  Future<void>? patchGate;
+
+  @override
+  Future<PlannedPayment> updatePlannedPayment(
+    int id,
+    PaymentDraft draft,
+  ) async {
+    patched.add((id, draft));
+    await patchGate;
+    final saved = PlannedPayment.fromJson({...draft.toJson(), 'id': id})!;
+    final index = stored.indexWhere((p) => p.id == id);
+    if (index >= 0) stored[index] = saved;
+    return saved;
+  }
+
   @override
   Future<ReferenceRates> fetchReferenceRates(String base) async {
     if (ratesError) throw const ApiException('참고 환율을 받지 못했습니다.');
@@ -203,6 +221,95 @@ void main() {
     expect(realSwitch.value, isFalse);
     expect(api.posted, isEmpty);
     expect(store.saving, isFalse);
+  });
+
+  test('② 수정(PATCH): 월세 400,000 → 450,000이면 목표일 전망이 50,000 줄어든다', () async {
+    final api = FakeApi();
+    final store = PlannerStore(api: api);
+    await store.loadFuture;
+    const rent = PaymentDraft(
+      type: 'expense',
+      name: '월세',
+      category: '주거',
+      amount: 400000,
+      currency: 'KRW',
+      date: '2026-12-23',
+    );
+    final saved = await store.addPayment(rent);
+    final before = store.forecast()!.projectedKrw;
+
+    final edited = await store.updatePayment(
+      saved.id,
+      const PaymentDraft(
+        type: 'expense',
+        name: '월세',
+        category: '주거',
+        amount: 450000,
+        currency: 'KRW',
+        date: '2026-12-23',
+      ),
+    );
+
+    expect(edited.id, saved.id); // 새 항목이 아니라 같은 항목
+    expect(
+      store.payments.where((p) => p.name == '월세' && p.date == '2026-12-23'),
+      hasLength(1),
+    );
+    expect(store.forecast()!.projectedKrw, before - 50000);
+    expect(api.patched.single.$1, saved.id);
+  });
+
+  test('② 수정 중에 한 번 더 누르면 PATCH를 다시 보내지 않는다', () async {
+    final api = FakeApi();
+    final store = PlannerStore(api: api);
+    await store.loadFuture;
+    final gate = Completer<void>();
+    api.patchGate = gate.future;
+    const draft = PaymentDraft(
+      type: 'expense',
+      name: '월세',
+      category: '주거',
+      amount: 450000,
+      currency: 'KRW',
+      date: '2026-11-23',
+    );
+    final first = store.updatePayment(2, draft);
+    await expectLater(
+      store.updatePayment(2, draft),
+      throwsA(isA<ApiException>()),
+    );
+    gate.complete();
+    await first;
+    expect(api.patched, hasLength(1));
+    expect(store.saving, isFalse);
+  });
+
+  testWidgets('③ 연필 버튼 → ② 수정 모드: 값이 채워지고, 잘못 고치면 PATCH하지 않는다', (tester) async {
+    _setSize(tester, const Size(430, 1600));
+    final api = FakeApi();
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
+    await tester.pumpAndSettle();
+    await _tapText(tester, '예정 항목 전체 보기');
+
+    final edit = find.byTooltip('월세 수정').first;
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.text('예정 항목 수정'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '375000'), findsOneWidget);
+
+    final amount = find.widgetWithText(TextFormField, '금액');
+    await tester.enterText(amount, '0');
+    await _tapText(tester, '수정 저장');
+    expect(find.text('0보다 큰 금액을 입력해 주세요.'), findsOneWidget);
+    expect(api.patched, isEmpty);
+
+    await tester.enterText(amount, '425000');
+    await _tapText(tester, '수정 저장');
+    expect(api.patched.single.$1, 2);
+    expect(api.patched.single.$2.amount, 425000);
+    expect(api.patched.single.$2.source, '반복 예정 항목'); // 원래 출처 유지
+    expect(api.posted, isEmpty);
   });
 
   testWidgets('② 한 번 등록 → ③ 목록과 ④ 전망에 같은 항목이 보인다', (tester) async {

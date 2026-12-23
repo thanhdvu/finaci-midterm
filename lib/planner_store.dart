@@ -132,9 +132,7 @@ class PlannerStore extends ChangeNotifier {
       if (data != null) {
         _data = PlannerData(
           outlook: data.outlook,
-          payments: [
-            for (final p in data.payments) p.id == id ? saved : p,
-          ],
+          payments: [for (final p in data.payments) p.id == id ? saved : p],
           assumptions: data.assumptions,
         );
       }

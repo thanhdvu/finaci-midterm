@@ -1,4 +1,5 @@
 // 화면 ② — 예정 항목 등록 (Form + 입력 검증 + POST /plannedPayments)
+//          수정 모드: initial을 넘기면 같은 칸에 값을 채우고 PATCH /plannedPayments/{id}로 저장
 // ┌──────── 디자인 가이드 대응표: ② 예정 항목 등록 (중간 D 빠른 기록을 대체) ────────────┐
 // │ R-1 SegmentedButton(FormField)          수입·지출 선택            P07     │
 // │ R-2 TextFormField                       항목 이름                 P02     │
@@ -30,7 +31,10 @@ const _categories = {
 };
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.initial});
+
+  /// null이면 새 항목 등록(POST), 있으면 그 항목 수정(PATCH).
+  final PlannedPayment? initial;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -49,6 +53,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _category;
   bool _monthly = false;
   String? _saveError;
+
+  bool get _editing => widget.initial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.initial;
+    if (p != null) {
+      // 수정 모드: 저장된 값을 그대로 채워서 바꿀 칸만 고치게 한다
+      _type = p.type;
+      _currency = registerCurrencies.contains(p.currency) ? p.currency : null;
+      _category = (_categories[p.type] ?? const []).contains(p.category)
+          ? p.category
+          : null;
+      _name.text = p.name;
+      _amount.text = p.amount.toString();
+      _date.text = p.date;
+      _monthly = p.repeat == PaymentRepeat.monthly;
+      _endDate.text = p.endDate ?? '';
+    }
+  }
 
   @override
   void dispose() {
@@ -136,9 +161,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       date: _date.text,
       repeat: _monthly ? PaymentRepeat.monthly : PaymentRepeat.none,
       endDate: _monthly ? _endDate.text : null,
+      source: widget.initial?.source ?? '직접 등록',
     );
     try {
-      await store.addPayment(draft); // STATE: 저장 → ①·③·④·⑤ 갱신
+      final initial = widget.initial;
+      if (initial == null) {
+        await store.addPayment(draft); // STATE: 저장 → ①·③·④·⑤ 갱신
+      } else {
+        await store.updatePayment(initial.id, draft); // STATE: 수정 → 같은 항목만 교체
+      }
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       setState(() => _saveError = e.message); // R-8 P09: 입력은 그대로 두고 원인 표시
@@ -177,7 +208,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     };
     return Scaffold(
       backgroundColor: finaciCanvas,
-      appBar: AppBar(title: const Text('예정 항목 등록')),
+      appBar: AppBar(title: Text(_editing ? '예정 항목 수정' : '예정 항목 등록')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -189,7 +220,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   Text(
-                    '한 번 등록하면 목록과 목표일 전망에서 같은 항목으로 다시 보여 줘요.',
+                    _editing
+                        ? '바꾼 값만 저장돼요. 저장하면 목록과 전망이 새 값으로 다시 계산돼요.'
+                        : '한 번 등록하면 목록과 목표일 전망에서 같은 항목으로 다시 보여 줘요.',
                     style: Theme.of(
                       context,
                     ).textTheme.bodyMedium?.copyWith(color: finaciMuted),
@@ -374,7 +407,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.check_rounded),
-                    label: Text(saving ? '저장 중…' : '저장'),
+                    label: Text(saving ? '저장 중…' : (_editing ? '수정 저장' : '저장')),
                   ), // R-8 P01 · P09
                   const SizedBox(height: 8),
                   Text(
