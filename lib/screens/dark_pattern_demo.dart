@@ -116,9 +116,8 @@ class _DarkPatternDemoState extends State<DarkPatternDemo> {
           ),
           const SizedBox(height: 10),
           Text(
-            '왼쪽은 처음부터 체크되어 있고 중요한 내용이 작은 글씨에 숨어 있어요. '
-            '읽지 않고 넘어가면 원하지 않은 반복 지출이 매달 전망에 더해집니다. '
-            '이 앱의 실제 입력 칸은 오른쪽처럼 기본값이 꺼져 있어요.',
+            '다크패턴 예시에서는 반복 옵션이 미리 선택되어 있어, 사용자가 원하지 않는 지출이 '
+            '매달 전망에 반영될 수 있어요. 실제 등록 화면에서는 반복 여부를 사용자가 직접 선택합니다.',
             style: textTheme.bodySmall?.copyWith(color: finaciMuted),
           ),
         ],

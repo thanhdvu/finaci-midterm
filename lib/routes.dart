@@ -69,7 +69,7 @@ Future<void> openEdit(BuildContext context, PlannedPayment payment) async {
   );
   if (saved == true && nav.mounted) {
     messenger.showSnackBar(
-      SnackBar(content: Text('${payment.name}을(를) 수정했어요. 전망도 새 값으로 다시 계산했어요.')),
+      const SnackBar(content: Text('수정했어요. 목록과 전망을 새 값으로 다시 계산했어요.')),
     );
   }
 }

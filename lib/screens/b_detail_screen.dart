@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../forecast.dart';
+import '../models.dart';
 import '../planner_store.dart';
 import '../routes.dart';
 import '../widgets.dart';
@@ -378,7 +379,9 @@ class PaymentLineTile extends StatelessWidget {
             ),
             if (onEdit != null)
               IconButton(
-                tooltip: '${payment.name} 수정',
+                tooltip: payment.repeat == PaymentRepeat.monthly
+                    ? '${payment.name} 수정 (매월 반복 전체)'
+                    : '${payment.name} 수정 (${formatShortDate(payment.date)})',
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: onEdit,
               ),

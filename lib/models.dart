@@ -204,7 +204,8 @@ class PaymentDraft {
     'type': type,
     'source': source,
     'repeat': repeat.name,
-    if (repeat == PaymentRepeat.monthly && endDate != null) 'endDate': endDate,
+    // 반복을 끄면 endDate를 null로 보내, PATCH(병합) 뒤에도 예전 종료일이 남지 않게 한다.
+    'endDate': repeat == PaymentRepeat.monthly ? endDate : null,
   };
 }
 

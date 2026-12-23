@@ -136,8 +136,17 @@ class HttpPlannerApi extends PlannerApi {
       _write('POST', 'plannedPayments', draft);
 
   @override
-  Future<PlannedPayment> updatePlannedPayment(int id, PaymentDraft draft) =>
-      _write('PATCH', 'plannedPayments/$id', draft);
+  Future<PlannedPayment> updatePlannedPayment(
+    int id,
+    PaymentDraft draft,
+  ) async {
+    final saved = await _write('PATCH', 'plannedPayments/$id', draft);
+    // 다른 항목이 돌아오면 목록의 엉뚱한 줄을 바꾸게 되므로 받지 않는다.
+    if (saved.id != id) {
+      throw const ApiException('수정 결과가 요청한 항목과 다릅니다. 목록을 새로 불러와 확인해 주세요.');
+    }
+    return saved;
+  }
 
   /// POST·PATCH 공통: 시간 제한, 읽기 전용(403), 응답 확인을 한곳에서 처리한다.
   Future<PlannedPayment> _write(

@@ -63,10 +63,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (p != null) {
       // 수정 모드: 저장된 값을 그대로 채워서 바꿀 칸만 고치게 한다
       _type = p.type;
-      _currency = registerCurrencies.contains(p.currency) ? p.currency : null;
-      _category = (_categories[p.type] ?? const []).contains(p.category)
-          ? p.category
-          : null;
+      // 목록에 없는 통화·분류도 비우지 않고 그대로 둔다(아래 선택지에 추가로 보여 줌)
+      _currency = p.currency;
+      _category = p.category;
       _name.text = p.name;
       _amount.text = p.amount.toString();
       _date.text = p.date;
@@ -115,8 +114,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   String? _validateAmount(String? value) {
-    final text = (value ?? '').replaceAll(',', '').trim();
-    if (text.isEmpty) return '금액을 입력해 주세요.';
+    final raw = (value ?? '').trim();
+    if (raw.isEmpty) return '금액을 입력해 주세요.';
+    // 소수점을 지우고 저장하면 12.50이 1250이 되므로, 지우지 않고 막는다.
+    if (raw.contains('.')) return '지금은 정수 금액만 저장할 수 있어요(소수점 미지원).';
+    // 쉼표는 천 단위 구분(1,250,000)일 때만 허용한다. 12,50 같은 입력은 막는다.
+    if (raw.contains(',') && !RegExp(r'^\d{1,3}(,\d{3})+$').hasMatch(raw)) {
+      return '쉼표는 천 단위 구분에만 쓸 수 있어요. 예: 1,250,000';
+    }
+    final text = raw.replaceAll(',', '');
     final amount = int.tryParse(text);
     if (amount == null) return '숫자만 입력해 주세요.';
     if (amount <= 0) return '0보다 큰 금액을 입력해 주세요.';
@@ -172,6 +178,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
+      if (!mounted) return; // 저장 중 뒤로 가면 화면이 없으므로 표시하지 않는다
       setState(() => _saveError = e.message); // R-8 P09: 입력은 그대로 두고 원인 표시
     }
   }
@@ -221,7 +228,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 children: [
                   Text(
                     _editing
-                        ? '바꾼 값만 저장돼요. 저장하면 목록과 전망이 새 값으로 다시 계산돼요.'
+                        ? (widget.initial?.repeat == PaymentRepeat.monthly
+                              ? '매월 반복 항목이에요. 저장하면 이 회차만이 아니라 모든 회차가 함께 바뀌고, 목록과 전망도 다시 계산돼요.'
+                              : '저장하면 이 항목의 값이 바뀌고, 목록과 전망이 새 값으로 다시 계산돼요.')
                         : '한 번 등록하면 목록과 목표일 전망에서 같은 항목으로 다시 보여 줘요.',
                     style: Theme.of(
                       context,
@@ -291,7 +300,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           keyboardType: TextInputType.number,
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9,]'),
+                              RegExp(r'[0-9,.]'), // '.'도 받아서 검증에서 막는다
                             ),
                           ],
                           decoration: _decoration(
@@ -314,7 +323,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           initialValue: _currency,
                           decoration: _decoration('통화'),
                           items: [
-                            for (final c in registerCurrencies)
+                            for (final c in {
+                              ...registerCurrencies,
+                              ?widget.initial?.currency,
+                            })
                               DropdownMenuItem(value: c, child: Text(c)),
                           ],
                           onChanged: (value) =>
@@ -334,7 +346,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       hint: _type == null ? '먼저 수입/지출을 선택' : null,
                     ),
                     items: [
-                      for (final c in _categories[_type] ?? const <String>[])
+                      for (final c in {
+                        ...?_categories[_type],
+                        if (_type == widget.initial?.type)
+                          ?widget.initial?.category,
+                      })
                         DropdownMenuItem(value: c, child: Text(c)),
                     ],
                     onChanged: (value) => setState(() => _category = value),

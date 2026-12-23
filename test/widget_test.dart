@@ -106,9 +106,25 @@ class FakeApi extends PlannerApi {
   ) async {
     patched.add((id, draft));
     await patchGate;
-    final saved = PlannedPayment.fromJson({...draft.toJson(), 'id': id})!;
     final index = stored.indexWhere((p) => p.id == id);
-    if (index >= 0) stored[index] = saved;
+    // json-server처럼: 없는 id는 404, 있으면 원래 값 위에 보낸 필드를 덮어쓴다(병합).
+    if (index < 0) throw const ApiException('수정할 항목을 서버에서 찾지 못했습니다.');
+    final old = stored[index];
+    final saved = PlannedPayment.fromJson({
+      'id': old.id,
+      'date': old.date,
+      'name': old.name,
+      'category': old.category,
+      'amount': old.amount,
+      'currency': old.currency,
+      'type': old.type,
+      'source': old.source,
+      'visibleIn': old.visibleIn,
+      'repeat': old.repeat.name,
+      'endDate': old.endDate,
+      ...draft.toJson(),
+    })!;
+    stored[index] = saved;
     return saved;
   }
 
@@ -220,6 +236,8 @@ void main() {
     );
     expect(realSwitch.value, isFalse);
     expect(api.posted, isEmpty);
+    expect(api.patched, isEmpty);
+    expect(store.payments.map((p) => p.id), [1, 2, 3]); // 목록도 그대로
     expect(store.saving, isFalse);
   });
 
@@ -291,7 +309,7 @@ void main() {
     await tester.pumpAndSettle();
     await _tapText(tester, '예정 항목 전체 보기');
 
-    final edit = find.byTooltip('월세 수정').first;
+    final edit = find.byTooltip('월세 수정 (11월 23일)').first;
     await tester.ensureVisible(edit);
     await tester.tap(edit);
     await tester.pumpAndSettle();
@@ -310,6 +328,84 @@ void main() {
     expect(api.patched.single.$2.amount, 425000);
     expect(api.patched.single.$2.source, '반복 예정 항목'); // 원래 출처 유지
     expect(api.posted, isEmpty);
+  });
+
+  testWidgets('② 금액: 12.50·12,50은 막고 1,250,000은 받는다', (tester) async {
+    _setSize(tester, const Size(430, 1200));
+    final api = FakeApi();
+    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: api)));
+    await tester.pumpAndSettle();
+    await _tapText(tester, '예정 항목 등록');
+    final amount = find.widgetWithText(TextFormField, '금액');
+
+    await tester.enterText(amount, '12.50');
+    await tester.pumpAndSettle();
+    expect(find.text('지금은 정수 금액만 저장할 수 있어요(소수점 미지원).'), findsOneWidget);
+
+    await tester.enterText(amount, '12,50');
+    await tester.pumpAndSettle();
+    expect(find.text('쉼표는 천 단위 구분에만 쓸 수 있어요. 예: 1,250,000'), findsOneWidget);
+
+    await tester.enterText(amount, '1,250,000');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('쉼표는'), findsNothing);
+    expect(find.textContaining('소수점'), findsNothing);
+    expect(api.posted, isEmpty);
+  });
+
+  test('② 반복을 끄고 수정하면 예전 종료일이 남지 않는다 (병합 PATCH)', () async {
+    final api = FakeApi();
+    final store = PlannerStore(api: api);
+    await store.loadFuture;
+    final saved = await store.addPayment(
+      const PaymentDraft(
+        type: 'expense',
+        name: '구독',
+        category: '통신',
+        amount: 10000,
+        currency: 'KRW',
+        date: '2026-11-10',
+        repeat: PaymentRepeat.monthly,
+        endDate: '2027-02-10',
+      ),
+    );
+    expect(saved.endDate, '2027-02-10');
+    final edited = await store.updatePayment(
+      saved.id,
+      const PaymentDraft(
+        type: 'expense',
+        name: '구독',
+        category: '통신',
+        amount: 10000,
+        currency: 'KRW',
+        date: '2026-11-10',
+      ),
+    );
+    expect(edited.repeat, PaymentRepeat.none);
+    expect(edited.endDate, isNull);
+  });
+
+  test('② 없는 항목을 수정하면 오류를 내고 목록은 바꾸지 않는다', () async {
+    final api = FakeApi();
+    final store = PlannerStore(api: api);
+    await store.loadFuture;
+    final before = store.payments;
+    await expectLater(
+      store.updatePayment(
+        9999,
+        const PaymentDraft(
+          type: 'expense',
+          name: '없음',
+          category: '주거',
+          amount: 1,
+          currency: 'KRW',
+          date: '2026-11-23',
+        ),
+      ),
+      throwsA(isA<ApiException>()),
+    );
+    expect(store.payments, before);
+    expect(store.saving, isFalse);
   });
 
   testWidgets('② 한 번 등록 → ③ 목록과 ④ 전망에 같은 항목이 보인다', (tester) async {
@@ -389,5 +485,9 @@ void main() {
     expect(find.text('내 현금흐름'), findsOneWidget);
     expect(find.text('KRW 계좌'), findsOneWidget);
     expect(find.text('VND 계좌'), findsOneWidget);
+    // 2열이면 저축 목표 카드가 전망 카드 오른쪽, 같은 높이대에서 시작한다
+    final forecastCard = tester.getTopLeft(find.byType(Card).first);
+    final goalTitle = tester.getTopLeft(find.text('다음 학기 등록금'));
+    expect(goalTitle.dx, greaterThan(forecastCard.dx + 500));
   });
 }

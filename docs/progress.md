@@ -11,7 +11,9 @@
 | 12/07 | `acc6996` | 기말 설계·요구사항표·AI 기록·제출 체크리스트 문서 | 12/23 다시 실행: analyze ✓ test 11/11 ✓ build web ✓ | 다크패턴, PATCH |
 | 12/23 | `d1db18b` | ② 다크패턴 예시(미리 체크된 선택) + 정직한 버전 비교, 위젯 테스트. **작업 중이던 PATCH 일부(api·store·routes·③)가 함께 커밋됨** | 이 커밋 단독으로는 빌드 안 됨: `lib/routes.dart`가 아직 없는 `RegisterScreen(initial:)`을 사용 | PATCH 마무리 |
 | 12/23 | `0f6e638` | ② 수정 모드 완성 (PATCH), 테스트 3개 | analyze ✓ test 15/15 ✓ build web ✓ · 임시 json-server(시드 복사본)에 실제 PATCH 200, 없는 id 404 | 애니메이션 주석, menu/progress |
-| 12/23 | (이 커밋) | ④ 애니메이션 "왜 움직이나" 주석, `docs/menu.md`·`docs/progress.md` | analyze ✓ test 15/15 ✓ build web ✓ | TODO(작성자) 채우기 |
+| 12/23 | `c2362a3` | ④ 애니메이션 "왜 움직이나" 주석, `docs/menu.md`·`docs/progress.md` | analyze ✓ test 15/15 ✓ build web ✓ | TODO(작성자) 채우기 |
+| 12/23 | `6c56d95` | README를 기말 가이드 7개 항목으로 재구성, 실명·학번 제거 | 문서만 변경 (코드 확인은 `c2362a3`와 같음) | 리뷰 반영 |
+| 12/23 | (이 커밋) | Codex 리뷰 반영: 소수점 금액이 큰 금액으로 바뀌던 문제 차단, 저장 실패 시 `mounted` 확인, 반복 항목 수정 범위 안내, 목록 밖 통화·분류 유지, PATCH 응답 id 확인, 반복 해제 시 `endDate: null`, 테스트 보강(가짜 PATCH를 병합·404로) | analyze ✓ test 18/18 ✓ build web ✓ | 작성자 TODO, 실기기·리뷰 |
 
 ## AI 기록 보충 (커밋 메시지에 `AI:` 줄이 빠진 커밋)
 기말 규칙은 커밋 마지막 줄에 `AI: 도구 / 받아들임 / 고침 / 버림`을 쓰는 것이다. 아래 커밋은 그 줄이 없다.
