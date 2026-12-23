@@ -7,6 +7,8 @@
 
 **finaci** · 부제: 다국가·다중 통화 생활비 계획 도우미 · 카테고리: 금융
 
+**온라인 데모 (읽기 전용):** https://mockserver-eight.vercel.app — 커밋 `d386db9` 빌드. 5개 화면, 입력 검증, 다크패턴 예시, 급여 지연 비교는 그대로 볼 수 있다. 서버리스 함수는 디스크에 쓸 수 없어 저장·수정(POST·PATCH)은 403 "읽기 전용"으로 막아 두었다(`mock_server/api/server.js`). 저장·수정까지 확인하려면 6장처럼 로컬 json-server로 실행한다.
+
 TODO(작성자): 200–300자 소개. (누구의 어떤 순간을 바꾸는지, 한 번 등록한 예정 항목이 목록·전망에서 어떻게 다시 보이는지)
 
 | ① 현금흐름 홈 | ② 등록 · 수정 | ③ 예정 항목 목록 | ④ 목표일 전망 | ⑤ 급여 지연 비교 |
@@ -19,7 +21,7 @@ TODO(작성자): 200–300자 소개. (누구의 어떤 순간을 바꾸는지, 
 
 - 문제와 근거, 목적, 성공 기준의 원문: [docs/goal.md](docs/goal.md)
 - 근거 자료: 중간 프로젝트 Wallet 사용자 여정의 최저점(6단계 Statistics/Outlook, -2) — [docs/사용자여정.md](docs/사용자여정.md), [docs/원인분석.md](docs/원인분석.md). 개인 관찰이며 모든 사용자로 일반화하지 않는다.
-- TODO(작성자): 문제 정의 한 문장(최종본)
+- 문제 정의: 여러 통화로 생활비를 관리하는 사람이 목표일에 얼마가 남을지 확인할 때, 이미 등록한 수입과 지출을 다시 입력해야 하는 불편을 줄이고자 했다.
 
 ## 3. 사용한 기술과 위치
 
@@ -100,6 +102,7 @@ flutter run -d chrome
 | Chrome · Windows · iOS 시뮬레이터 | `http://localhost:3000` | 기본값 |
 | Android 에뮬레이터 | `http://10.0.2.2:3000` | 기본값 |
 | 같은 Wi-Fi의 휴대폰 | `http://<PC_IPv4>:3000` | `--dart-define=API_BASE=http://<PC_IPv4>:3000` |
+| Vercel 온라인 데모 (읽기 전용) | 같은 도메인의 `/api` | `scripts/prepare-vercel.ps1` 후 `npx vercel --cwd mock_server --prod` |
 
 상태 시연: `--dart-define=DEMO_STATE=loading` · `error` · `empty` · `rate-error`(④ 환율만 실패).
 확인 3종: `flutter analyze && flutter test && flutter build web` (테스트는 가짜 API를 써서 서버 없이 실행).
