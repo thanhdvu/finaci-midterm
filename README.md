@@ -69,7 +69,7 @@ TODO(작성자): 직접 그린 아키텍처 그림으로 바꾸고, 그림의 �
 
 **자동 확인** (2026-12-23, 사용성 개선 1차 반영, Windows): `flutter analyze` 이슈 0 · `flutter test` 22개 통과 · `flutter build web` 성공. 커밋별 기록은 [docs/progress.md](docs/progress.md).
 
-**실기기:** TODO(작성자) — 설치 사진과 30초 데모. 개발 PC에 Android SDK가 없어(2026-12-23 `flutter doctor`) 에뮬레이터·APK는 만들지 못했다. iPhone Safari에서 본 화면은 Flutter Web이며 네이티브 설치가 아니다.
+**실기기:** iPhone 브라우저에서 배포 데모(Flutter Web)를 직접 눌러 봤다 — [30초 화면 녹화](docs/video/final/iphone-demo-30s.mp4) (1.3배속, 일부 구간 잘라냄) · [화면](docs/screenshots/final/iphone-home.png). 네이티브 설치가 아니다: 개발 PC에 Android SDK가 없고(2026-12-23 `flutter doctor`) iOS 빌드에 필요한 Mac이 없어 APK·에뮬레이터·iOS 설치본을 만들지 못했다.
 
 **사용자 리뷰 (3명):** 친한 친구, 카페 사장님, 어머니에게 개선 전 버전을 보여 주고 의견을 들었다. 개선 1차 반영 후의 반응은 아직 받지 않았다.
 

@@ -212,11 +212,15 @@ class PlannerStore extends ChangeNotifier {
       assumptions.krwPerUnit[currency]?.toDouble() ??
       (currency == 'USD' ? _krwPerUsd : null);
 
+  /// USD로 바꿔 볼 때는 고정 예시 환율이 아니라 외부 API의 오늘 환율을 쓴다.
+  double? _krwPerTarget(String currency) =>
+      currency == 'USD' ? _krwPerUsd : _krwPer(currency);
+
   /// 선택한 표시 통화로 쓴 금액. 환율을 모르면 원래 통화 그대로 보여 준다.
   String money(String currency, int amount) {
     final target = _displayCurrency ?? currency;
     final from = _krwPer(currency);
-    final to = _krwPer(target);
+    final to = _krwPerTarget(target);
     if (target == currency || from == null || to == null) {
       return amount < 0
           ? '−${formatMoney(currency, -amount)}'

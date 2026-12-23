@@ -540,7 +540,9 @@ void main() {
 
   testWidgets('표시 통화를 VND로 바꾸면 모든 금액이 동으로, 원래 통화로 돌리면 그대로', (tester) async {
     _setSize(tester, const Size(430, 1000));
-    await tester.pumpWidget(FinaciApp(store: PlannerStore(api: FakeApi())));
+    await tester.pumpWidget(
+      FinaciApp(store: PlannerStore(api: _UsdTableApi())),
+    );
     await tester.pumpAndSettle();
     Future<void> choose(String item) async {
       await tester.tap(find.byTooltip('표시 통화 바꾸기'));
@@ -554,5 +556,19 @@ void main() {
     expect(find.text('₩1,970,000'), findsNothing);
     await choose('원래 통화');
     expect(find.text('₩1,970,000'), findsWidgets);
+    // USD는 고정 예시 환율이 아니라 외부 API 환율(0.00075)로 바꾼다.
+    await choose('USD \$');
+    expect(find.text('\$1,477.50'), findsWidgets); // ₩1,970,000 × 0.00075
   });
+}
+
+/// 실제 db.seed.json처럼 고정 예시 환율표에 USD가 있는 서버.
+class _UsdTableApi extends FakeApi {
+  @override
+  Future<DemoAssumptions> fetchAssumptions() async => const DemoAssumptions(
+    baseDate: '2026-10-28',
+    goalDate: '2027-02-28',
+    krwPerUnit: {'KRW': 1, 'VND': 0.05, 'USD': 1300},
+    rateLabel: '예시 환율 1 KRW = 20 VND',
+  );
 }
