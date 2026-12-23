@@ -5,6 +5,7 @@
 //   GET  /plannedPayments  예정 수입·지출 (② 등록 결과 포함)
 //   GET  /demoAssumptions  기준일·목표일·고정 예시 환율
 //   POST /plannedPayments  ② 예정 항목 등록 (json-server가 id를 붙여 db.json에 저장)
+//   PATCH /plannedPayments/{id}  ② 수정 모드 (보낸 필드만 바꾸고 id는 그대로)
 // 외부 공개 API: https://open.er-api.com/v6/latest/{BASE} (키 없음, 참고 환율만)
 //
 // 서버 주소 (코드 수정 없이 실행할 때 바꾼다):
@@ -63,6 +64,7 @@ abstract class PlannerApi {
   Future<List<PlannedPayment>> fetchPlannedPayments();
   Future<DemoAssumptions> fetchAssumptions();
   Future<PlannedPayment> createPlannedPayment(PaymentDraft draft);
+  Future<PlannedPayment> updatePlannedPayment(int id, PaymentDraft draft);
   Future<ReferenceRates> fetchReferenceRates(String base);
 }
 
@@ -130,21 +132,36 @@ class HttpPlannerApi extends PlannerApi {
   }
 
   @override
-  Future<PlannedPayment> createPlannedPayment(PaymentDraft draft) async {
-    final url = '$apiBase/plannedPayments';
+  Future<PlannedPayment> createPlannedPayment(PaymentDraft draft) =>
+      _write('POST', 'plannedPayments', draft);
+
+  @override
+  Future<PlannedPayment> updatePlannedPayment(int id, PaymentDraft draft) =>
+      _write('PATCH', 'plannedPayments/$id', draft);
+
+  /// POST·PATCH 공통: 시간 제한, 읽기 전용(403), 응답 확인을 한곳에서 처리한다.
+  Future<PlannedPayment> _write(
+    String method,
+    String path,
+    PaymentDraft draft,
+  ) async {
+    final url = '$apiBase/$path';
     final http.Response res;
     try {
       final uri = Uri.parse(url);
       final headers = {'Content-Type': 'application/json; charset=utf-8'};
       final body = jsonEncode(draft.toJson());
-      res =
-          await (client?.post(uri, headers: headers, body: body) ??
-                  http.post(uri, headers: headers, body: body))
-              .timeout(const Duration(seconds: 5));
+      final Future<http.Response> request = method == 'PATCH'
+          ? (client?.patch(uri, headers: headers, body: body) ??
+                http.patch(uri, headers: headers, body: body))
+          : (client?.post(uri, headers: headers, body: body) ??
+                http.post(uri, headers: headers, body: body));
+      res = await request.timeout(const Duration(seconds: 5));
     } on Exception catch (e) {
-      debugPrint('[POST 실패] $url — $e');
+      debugPrint('[$method 실패] $url — $e');
+      // 시간 초과는 서버가 이미 저장했을 수도 있어서, 다시 저장 전에 목록부터 확인하게 한다.
       throw const ApiException(
-        '저장하지 못했습니다. 서버 연결을 확인한 뒤 다시 저장해 주세요. 입력한 내용은 그대로 있어요.',
+        '저장 결과를 확인하지 못했습니다. 목록을 새로 불러와 반영됐는지 확인한 뒤 다시 저장해 주세요. 입력한 내용은 그대로 있어요.',
       );
     }
     if (res.statusCode == 403) {
@@ -152,8 +169,11 @@ class HttpPlannerApi extends PlannerApi {
         '이 서버는 읽기 전용이라 저장할 수 없습니다. 로컬 목업 서버(npm start)로 실행해 주세요.',
       );
     }
+    if (res.statusCode == 404) {
+      throw const ApiException('수정할 항목을 서버에서 찾지 못했습니다. 목록을 새로 불러와 주세요.');
+    }
     if (res.statusCode != 201 && res.statusCode != 200) {
-      debugPrint('[POST 응답 오류] HTTP ${res.statusCode} $url');
+      debugPrint('[$method 응답 오류] HTTP ${res.statusCode} $url');
       throw ApiException('저장하지 못했습니다(HTTP ${res.statusCode}). 다시 시도해 주세요.');
     }
     final saved = PlannedPayment.fromJson(_decode(res, url));

@@ -20,6 +20,7 @@ import '../forecast.dart';
 import '../models.dart';
 import '../planner_store.dart';
 import '../widgets.dart';
+import 'dark_pattern_demo.dart';
 
 const registerCurrencies = ['KRW', 'VND', 'USD', 'EUR', 'JPY'];
 
@@ -345,6 +346,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                       validator: _validateEndDate,
                     ), // R-7 P07 · P05
+                  const SizedBox(height: 14),
+                  // 다크패턴 비교 (접힌 상태로 시작, 저장과 무관)
+                  DarkPatternDemo(
+                    plannedDate: _date.text.isEmpty ? null : _date.text,
+                  ),
                   const SizedBox(height: 20),
                   if (_saveError != null)
                     Card(

@@ -277,6 +277,7 @@ class _PaymentsList extends StatelessWidget {
               line: line,
               highlighted: line.payment.id == highlightId,
               onTap: () => openForecast(context, focusKey: line.key),
+              onEdit: () => openEdit(context, line.payment),
             ), // B-3 P02 · P06 · P07
             if (line != lines.last) const Divider(height: 1, indent: 72),
           ],
@@ -294,12 +295,16 @@ class PaymentLineTile extends StatelessWidget {
     this.highlighted = false,
     this.showKrw = false,
     this.onTap,
+    this.onEdit,
   });
 
   final ForecastLine line;
   final bool highlighted;
   final bool showKrw;
   final VoidCallback? onTap;
+
+  /// ③ 목록에서만 넘긴다: ② 수정 모드(PATCH)를 연다.
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -313,7 +318,7 @@ class PaymentLineTile extends StatelessWidget {
     return Semantics(
       label:
           '${payment.name}, ${formatShortDate(isoDate(line.date))}, ${income ? '수입' : '지출'} $amount, $statusText',
-      excludeSemantics: true,
+      excludeSemantics: onEdit == null, // 수정 버튼은 화면 읽기에서도 따로 누를 수 있게
       button: onTap != null,
       child: ListTile(
         tileColor: highlighted ? finaciCream : null,
@@ -351,20 +356,31 @@ class PaymentLineTile extends StatelessWidget {
             statusText,
           ].join(' · '),
         ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              amount,
-              style: TextStyle(color: color, fontWeight: FontWeight.w700),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  amount,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                ),
+                if (showKrw && krw != null && payment.currency != 'KRW')
+                  Text(
+                    '≈ ${formatSignedKrw(krw)}',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: finaciMuted),
+                  ),
+              ],
             ),
-            if (showKrw && krw != null && payment.currency != 'KRW')
-              Text(
-                '≈ ${formatSignedKrw(krw)}',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: finaciMuted),
+            if (onEdit != null)
+              IconButton(
+                tooltip: '${payment.name} 수정',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: onEdit,
               ),
           ],
         ),

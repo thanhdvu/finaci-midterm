@@ -171,6 +171,40 @@ void main() {
     expect(api.posted, isEmpty);
   });
 
+  testWidgets('② 다크패턴 예시: 접힌 채 시작하고, 체크를 바꿔도 저장·실제 입력은 그대로', (tester) async {
+    _setSize(tester, const Size(430, 1600));
+    final api = FakeApi();
+    final store = PlannerStore(api: api);
+    await tester.pumpWidget(FinaciApp(store: store));
+    await tester.pumpAndSettle();
+    await _tapText(tester, '예정 항목 등록');
+
+    // 기본은 접힘: 비교 카드가 보이지 않는다
+    expect(find.text('정직한 버전'), findsNothing);
+    await _tapText(tester, '다크패턴 예시 보기');
+    expect(find.text('다크패턴 예시'), findsOneWidget);
+    expect(find.text('정직한 버전'), findsOneWidget);
+
+    CheckboxListTile box(String key) =>
+        tester.widget<CheckboxListTile>(find.byKey(ValueKey(key)));
+    expect(box('dark-pattern-checkbox').value, isTrue); // 미리 체크됨
+    expect(box('honest-checkbox').value, isFalse); // 기본 꺼짐
+
+    await tester.tap(find.byKey(const ValueKey('dark-pattern-checkbox')));
+    await tester.tap(find.byKey(const ValueKey('honest-checkbox')));
+    await tester.pumpAndSettle();
+    expect(box('dark-pattern-checkbox').value, isFalse);
+    expect(box('honest-checkbox').value, isTrue);
+
+    // 실제 입력의 '매월 같은 날 반복'은 꺼진 그대로, 서버 요청도 없다
+    final realSwitch = tester.widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, '매월 같은 날 반복'),
+    );
+    expect(realSwitch.value, isFalse);
+    expect(api.posted, isEmpty);
+    expect(store.saving, isFalse);
+  });
+
   testWidgets('② 한 번 등록 → ③ 목록과 ④ 전망에 같은 항목이 보인다', (tester) async {
     _setSize(tester, const Size(430, 1400));
     final api = FakeApi();

@@ -120,6 +120,31 @@ class PlannerStore extends ChangeNotifier {
     }
   }
 
+  // ── ② 수정 (PATCH) ─────────────────────────────────────────────────────
+  // STATE: 수정 성공 → 같은 id의 항목만 바꿔 끼움 → ①·③·④·⑤가 새 금액·날짜로 다시 계산
+  Future<PlannedPayment> updatePayment(int id, PaymentDraft draft) async {
+    if (_saving) throw const ApiException('저장 중입니다. 잠시만 기다려 주세요.');
+    _saving = true;
+    notifyListeners();
+    try {
+      final saved = await _api.updatePlannedPayment(id, draft);
+      final data = _data;
+      if (data != null) {
+        _data = PlannerData(
+          outlook: data.outlook,
+          payments: [
+            for (final p in data.payments) p.id == id ? saved : p,
+          ],
+          assumptions: data.assumptions,
+        );
+      }
+      return saved;
+    } finally {
+      _saving = false;
+      notifyListeners();
+    }
+  }
+
   // ── ④ 참고 환율 (외부 API) ──────────────────────────────────────────────
   String _rateBase = 'KRW';
   String get rateBase => _rateBase;

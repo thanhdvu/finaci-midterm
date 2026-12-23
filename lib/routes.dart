@@ -3,11 +3,13 @@
 //
 //   ① 현금흐름 홈 (ListScreen, 첫 화면)
 //   ② 예정 항목 등록 (RegisterScreen)     ← ① 중앙 + · ① 등록 버튼 · ③ 등록 버튼
+//      같은 화면의 수정 모드(PATCH)        ← ③ 항목의 연필 버튼
 //   ③ 예정 항목 목록 (DetailScreen)       ← ① 계획 탭 · 전체 보기
 //   ④ 목표일 전망 상세 (ForecastScreen)   ← ① 전망 탭 · ①/③ 항목 탭
 //   ⑤ 급여 지연 비교 (DelayScreen)        ← ① · ④
 import 'package:flutter/material.dart';
 
+import 'models.dart';
 import 'screens/b_detail_screen.dart';
 import 'screens/c_delay_screen.dart';
 import 'screens/d_register_screen.dart';
@@ -52,6 +54,22 @@ Future<void> _openRegister(
           onPressed: () => _push<void>(nav, const DetailScreen(), '/payments'),
         ),
       ),
+    );
+  }
+}
+
+/// ② 수정 모드: 이미 있는 항목을 채운 채로 열고, 저장하면 PATCH로 그 항목만 바꾼다.
+Future<void> openEdit(BuildContext context, PlannedPayment payment) async {
+  final nav = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final saved = await _push<bool>(
+    nav,
+    RegisterScreen(initial: payment),
+    '/payments/${payment.id}/edit',
+  );
+  if (saved == true && nav.mounted) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('${payment.name}을(를) 수정했어요. 전망도 새 값으로 다시 계산했어요.')),
     );
   }
 }

@@ -180,6 +180,7 @@ class PaymentDraft {
     required this.date,
     this.repeat = PaymentRepeat.none,
     this.endDate,
+    this.source = '직접 등록',
   });
 
   final String type;
@@ -191,6 +192,9 @@ class PaymentDraft {
   final PaymentRepeat repeat;
   final String? endDate;
 
+  /// 새로 등록하면 '직접 등록', 수정할 때는 원래 항목의 출처를 그대로 둔다.
+  final String source;
+
   Map<String, Object?> toJson() => {
     'date': date,
     'name': name,
@@ -198,7 +202,7 @@ class PaymentDraft {
     'amount': amount,
     'currency': currency,
     'type': type,
-    'source': '직접 등록',
+    'source': source,
     'repeat': repeat.name,
     if (repeat == PaymentRepeat.monthly && endDate != null) 'endDate': endDate,
   };
