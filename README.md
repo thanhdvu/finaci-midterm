@@ -1,145 +1,113 @@
 # finaci (피나시) — GAI3008 기말 프로젝트 (중간 앱 v2)
 
-> **기말 v2 요약** — 중간고사 UI 프로토타입을 실제로 동작하는 앱으로 키웠다. 예정 수입·지출을 **한 번 등록**(② Form 검증 → json-server POST)하면 ③ 목록과 ④ 목표일 전망에서 **같은 항목**으로 다시 보이고, 목표일 예상 잔액이 그 항목으로 계산된다. 상태는 Provider(ChangeNotifier)로 공유한다. 설계·요구사항 대응표: [docs/기말설계.md](docs/기말설계.md) · 계획: [docs/goal.md](docs/goal.md) · AI 기록: [docs/기말-prompt-log.md](docs/기말-prompt-log.md) · 제출 체크: [docs/기말제출체크리스트.md](docs/기말제출체크리스트.md). 아래 "앱 소개"~"평가 및 리뷰"는 중간 제출 내용이며 근거로 유지한다.
+> 기말 가이드 v2.3 4장의 README 7개 항목 순서로 정리했다. `TODO(작성자)`는 작성자가 직접 채울 칸이다.
+> 중간고사 제출 README는 커밋 `c44c973`에 그대로 남아 있다.
 
-## 앱 소개
+## 1. 앱 소개
 
-### 앱 이름
-finaci (피나시)
+**finaci** · 부제: 다국가·다중 통화 생활비 계획 도우미 · 카테고리: 금융
 
-### 부제
-다국가·다중 통화 생활비 계획 도우미
+TODO(작성자): 200–300자 소개. (누구의 어떤 순간을 바꾸는지, 한 번 등록한 예정 항목이 목록·전망에서 어떻게 다시 보이는지)
 
-### 카테고리
-금융
-
-### 대상 사용자 / 사용 상황
-- 대상 사용자: 여러 국가와 통화에 걸쳐 수입·지출·계좌를 관리하는 사람.
-- 사용 상황: iPhone에서 현재 잔액과 반복 수입·지출을 확인하고 목표일까지의 상황을 이해한다. 사용 위치는 별도로 기록하지 않았다.
-- 시연 persona: 한국에 거주하며 VND 원격 급여, KRW 아르바이트 급여와 가족 지원금을 받는 베트남 유학생. 이 사례가 제품의 전체 대상을 제한하지 않는다.
-
-### 스크린샷
-
-| v1 Wallet 현행 | v2 A 현금흐름 홈 | v2 B 일정 상세 | v2 C 상황 비교 | v2 넓은 화면 |
+| ① 현금흐름 홈 | ② 등록 · 수정 | ③ 예정 항목 목록 | ④ 목표일 전망 | ⑤ 급여 지연 비교 |
 |---|---|---|---|---|
-| ![Wallet 현행](docs/screenshots/journey/wallet-dashboard-redacted.jpg) | ![A](docs/screenshots/finaci-a.png) | ![B](docs/screenshots/finaci-b.png) | ![C](docs/screenshots/finaci-c.png) | ![넓은 화면](docs/screenshots/finaci-wide.png) |
-| 비교용 실제 화면, 금액 가림 | 통화별 잔액·전망·근거 | 예정 항목과 기간 | 목표일 이후 급여 지연 예시 | 화면 너비에 따른 배치 |
+| TODO(작성자): 기말 화면 캡처 | TODO | TODO | TODO | TODO |
 
-### 설명
-1. finaci는 여러 통화의 현재 잔액과 이미 아는 예정 항목을 연결해 생활비 계획을 이해하도록 돕는 UI 프로토타입이다.
-2. 사용자는 Wallet iOS5.7.5에서 Planned Payments를 Outlook에 다시 입력했다고 보고했다. 같은 예정 항목을 전망의 근거로 확인하는 경험을 개선한다. 개인 경험과 공개 리뷰를 구분한다.
-3. v2의 핵심 가치는 숫자와 그 근거를 연결하는 것이다. 목표 카드는 보조 정보이며 현재/예상·포함/제외·환율 가정을 가까이 표시한다. 실행 중 금융 계산·저장·AI 호출은 하지 않는다.
+> 중간고사 캡처(`docs/screenshots/finaci-*.png`)는 기말 기능의 증거로 쓰지 않는다. 기말 캡처는 `docs/screenshots/final/`에 새로 넣는다.
 
-### 새로운 기능
+## 2. 문제 · 목적 · 성공 기준
 
-| P번호 | 바뀐 것 (화면·요소) | 근거 |
+- 문제와 근거, 목적, 성공 기준의 원문: [docs/goal.md](docs/goal.md)
+- 근거 자료: 중간 프로젝트 Wallet 사용자 여정의 최저점(6단계 Statistics/Outlook, -2) — [docs/사용자여정.md](docs/사용자여정.md), [docs/원인분석.md](docs/원인분석.md). 개인 관찰이며 모든 사용자로 일반화하지 않는다.
+- TODO(작성자): 문제 정의 한 문장(최종본)
+
+## 3. 사용한 기술과 위치
+
+| 기술 (가이드 필수) | 어디에 (파일) | 무엇을 |
 |---|---|---|
-| P01 | A-2/A-3의 통화별 계좌와 실제/예상 구분 | Wallet 계좌 카드의 장점 유지, 현재와 전망을 구분 |
-| P07/P06 | A-5/B-3의 동일한 예정 항목 연결 | Outlook 재입력의 개인 경험, 효율성과 재인 |
-| P01/P10 | A-4/B-5/C-5의 고정 예시·포함/제외·기한 안내 | 전망을 보장 잔액으로 읽지 않도록 조건 설명 |
+| Future · async/await | `lib/planner_store.dart` (`_load`, `addPayment`, `updatePayment`), `lib/api.dart` | 세 GET을 `Future.wait`로 함께 받고, 저장·수정은 `await` 후 화면 갱신 |
+| StatelessWidget · StatefulWidget | `lib/screens/*.dart` | 입력 중 값·탭·필터는 각 화면 `State`의 `setState`, 표시용 카드는 Stateless |
+| Form · 입력 검증 | `lib/screens/d_register_screen.dart` | 유형·이름·금액(1 이상 정수)·통화·분류·예정일(기준일 다음 날부터)·반복 종료일. 잘못된 입력은 요청을 보내지 않음 |
+| FutureBuilder 4상태 | `lib/screens/a_list_screen.dart`, `b_detail_screen.dart`, `c_delay_screen.dart`, `e_forecast_screen.dart` | 로딩 · 오류(다시 시도) · 빈 상태 · 데이터 |
+| Provider (ChangeNotifier) | `lib/planner_store.dart`, `lib/main.dart` | 예정 항목·목표일·참고 환율 상태를 ①–⑤가 공유 |
+| json-server 읽기 · 쓰기 | `lib/api.dart`, `mock_server/` | GET `/outlook` `/plannedPayments` `/demoAssumptions`, POST `/plannedPayments`, PATCH `/plannedPayments/{id}` |
+| 외부 공개 API | `lib/api.dart` `fetchReferenceRates` | open.er-api.com 참고 환율(키 없음). 전망 계산에는 쓰지 않고, 실패해도 원금과 전망은 유지 |
+| 암묵적 애니메이션 + 동작 줄이기 | `lib/screens/e_forecast_screen.dart` (`AnimatedSwitcher`) | 목표일을 바꾸면 220ms 페이드. `MediaQuery.disableAnimationsOf`가 켜져 있으면 `Duration.zero` |
+| 다크패턴 예시 | `lib/screens/dark_pattern_demo.dart` | 미리 체크된 선택 vs 정직한 버전, 저장하지 않음 (5장) |
 
-### 평가 및 리뷰
+고른 확장과 뺀 것: [docs/menu.md](docs/menu.md)
 
-| 항목 | 내용 |
-|---|---|
-| 현행 별점 | App Store KR iOS4.8/5,38 ratings (2026-10-28). US4.6/5·5.9K, UK4.5/5·889는 별도 범위다. |
-| 리뷰 수 | 분석20개: Apple KR2/US10/UK5, Google Play3. 국가·플랫폼을 합친 평점 분포를 만들지 않았다. |
-| 대표 리뷰 | “UI is clunky, illogical” — R13,1★,2026-08-29, Google Play US 조회/Android. 작성자 익명. 현재 한국 iOS의 오류로 일반화하지 않는다. |
-| 별점 분포 | 2026-10-29 Google Play US Phone4.6/5·380K 원본 캡처. Apple 공개 페이지에서 histogram을 얻지 못해 평균에서 만들지 않았다. |
-| 출처 | [App Store KR](https://apps.apple.com/kr/app/id1032467659), [Google Play US](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&hl=en&gl=US). 세부 출처/날짜는 [리뷰 분석](docs/wallet-review-notes.md). |
+## 4. 구조와 데이터 흐름
 
-## 작성자 · 제출 정보
-
-| 칸 | 내용 |
-|---|---|
-| 현행 앱 | [Wallet by BudgetBakers](https://apps.apple.com/kr/app/id1032467659) |
-| v2 한 문장 | 기록한 반복 항목을 날짜별 전망의 근거로 다시 확인한다. |
-| 작성자 | Dinh Vu Thuy Anh · 2024106125 · 1인1팀 |
-| 데모 | [1분 MP4](docs/video/finaci-demo-1min.mp4) · [Vercel 웹 데모](https://flying-fjord-n1xr8rj-thuyanhdv-3408.vercel.app) |
-| AI 사용 | [규칙](AGENTS.md) · [prompt-log](docs/prompt-log.md) · [셀프 논증](docs/셀프논증.md) |
-| 제출 저장소 | https://github.com/thanhdvu/finaci-midterm |
-| 발표자료 | [PDF](output/finaci-midterm-final.pdf) · [PPTX](output/finaci-midterm-final.pptx) |
-
-이 저장소는 UI만 구현한다. 실제 로그인·결제·은행 연결·환율 변환·금융 계산·영구 저장·AI API는 없다. 데이터는 로컬 json-server에서 GET으로만 읽는다. [전망 API](https://flying-fjord-n1xr8rj-thuyanhdv-3408.vercel.app/api/outlook)와 [예정 항목 API](https://flying-fjord-n1xr8rj-thuyanhdv-3408.vercel.app/api/plannedPayments)는 배포 확인용이다.
-
-## 화면 목록 (기말 v2 — 5개 모두 Navigator.push 전체 화면)
-
-| 화면 | 업무명 | 주요 구성·기술 | 중간과의 관계 |
-|---|---|---|---|
-| ① | 현금흐름 홈 | 통화별 잔액, 실제/예상, 예정 항목으로 **계산한** 목표일 예상 잔액·막대, 반영 항목, 저축 목표 | A 유지·확장 |
-| ② | 예정 항목 등록 | `Form` 검증(유형·이름·금액>0·통화·분류·예정일·반복 종료일), POST `/plannedPayments`, 저장 중/실패 표시 | D 빠른 기록 대체 |
-| ③ | 예정 항목 목록 | 7일/30일/목표일까지(기준일부터 날짜 계산), 수입/지출 필터, 전망 반영/제외, 방금 등록 강조 | B 유지·확장 |
-| ④ | 목표일 전망 상세 | 현재→예상 분해, 반영/제외 이유, 목표일 변경, 공개 환율 API 참고 환산(실패해도 원금 유지) | 신규 |
-| ⑤ | 급여 지연 비교 | 수입·지연 일수 선택 → 같은 규칙으로 두 전망 계산 | C(고정 예시) 대체 |
-
-하단 메뉴: 대시보드(①) · 계획(③) · 중앙 +(②) · 전망(④) · 더보기(안내). 요소 번호·원칙은 각 화면 파일 맨 위 대응표와 [기말 설계](docs/기말설계.md). 중간 화면 기록은 [디자인 가이드](docs/디자인가이드.md).
-
-## 실행 방법
-
-준비물: Flutter SDK (Dart 3.10 이상), Node.js 22 또는 24.
-
-터미널 1:
-
-```bash
-cd mock_server
-npm ci          # json-server 0.17.4 (package-lock 고정)
-npm run reset   # db.json을 시연용 원본(db.seed.json)으로 되돌림
-npm start       # GET + POST 허용 (읽기 전용은 npm run start:readonly)
+```
+화면(View) ①–⑤ ──watch/select──▶ PlannerStore (ChangeNotifier, Provider)
+     │                                  │  computeForecast(...)  ← lib/forecast.dart (순수 함수)
+     │ 저장·수정 요청                     ▼
+     └───────────────▶ PlannerApi (lib/api.dart) ──HTTP──▶ json-server (mock_server/db.json)
+                                        └──HTTP──▶ open.er-api.com (참고 환율, ④에서만)
 ```
 
-터미널 2, 저장소 루트에서:
+TODO(작성자): 직접 그린 아키텍처 그림으로 바꾸고, 그림의 상자 이름이 위 파일·클래스 이름과 같은지 확인한다(가이드: 그리기 → 이해 → 코드와 확인).
+
+데이터 흐름 한 가지 예: ②에서 저장 → `PlannerStore.addPayment` → `POST /plannedPayments` → 응답 항목을 목록에 추가 → `notifyListeners()` → ①·③·④·⑤가 같은 항목으로 다시 계산·표시.
+
+| 화면 | 파일 | 하는 일 | 읽기 / 쓰기 |
+|---|---|---|---|
+| ① 현금흐름 홈 | `lib/screens/a_list_screen.dart` | 통화별 잔액, 계산한 목표일 예상 잔액, 예정 항목 | GET |
+| ② 예정 항목 등록 · 수정 | `lib/screens/d_register_screen.dart` | Form 검증, 다크패턴 예시 비교 | POST · PATCH |
+| ③ 예정 항목 목록 | `lib/screens/b_detail_screen.dart` | 기간 필터, 전망 반영/제외, 연필 버튼으로 수정 | GET |
+| ④ 목표일 전망 상세 | `lib/screens/e_forecast_screen.dart` | 현재→예상 분해, 반영/제외 이유, 목표일 변경, 참고 환율 | GET + 외부 API |
+| ⑤ 급여 지연 비교 | `lib/screens/c_delay_screen.dart` | 같은 규칙으로 정상/지연 두 전망 비교 | GET |
+
+화면 이동은 모두 `Navigator.push`이며 `lib/routes.dart`에 모았다.
+
+## 5. 검증 · 피드백 · 한계 · 다크패턴
+
+**자동 확인** (2026-12-23, 커밋 `c2362a3` 기준, Windows): `flutter analyze` 이슈 0 · `flutter test` 15개 통과 · `flutter build web` 성공. 커밋별 기록은 [docs/progress.md](docs/progress.md).
+
+**실기기:** TODO(작성자) — 설치 사진과 30초 데모. 개발 PC에 Android SDK가 없어(2026-12-23 `flutter doctor`) 에뮬레이터·APK는 만들지 못했다. iPhone Safari에서 본 화면은 Flutter Web이며 네이티브 설치가 아니다.
+
+**사용자 리뷰 (2–3명):** TODO(작성자) — 익명 표기(사용자 A/B/C), 들은 말, 적용 / 보류 / 버림.
+
+**한계 (코드에서 확인한 것):**
+- 기준일을 2026-10-28로 고정했다. 오늘 날짜를 쓰면 시연 데이터 대부분이 과거가 된다.
+- 전망은 고정 예시 환율(`demoAssumptions.krwPerUnit`)로 계산한다. 실제 환율·환전 수수료·변동 지출은 넣지 않는다.
+- 금액은 정수만 받는다(USD 센트 단위 미지원).
+- 수정은 있지만 삭제(DELETE)는 없다.
+- 저장 요청이 시간 초과되면 서버에 이미 저장됐을 수 있어, 다시 저장하기 전에 목록을 새로 불러오라고 안내한다(자동 중복 방지는 없음).
+
+**다크패턴 예시 (미리 체크된 선택):** ② 아래 "다크패턴 예시 보기"(기본은 접힘). 왼쪽은 '매월 반복'이 처음부터 체크되고 설명이 작고 흐리다. 오른쪽 정직한 버전은 기본 꺼짐이고 다음 반영 날짜를 그대로 보여 준다. 이 패널은 저장 요청·공유 상태·실제 입력 칸에 영향이 없다(위젯 테스트로 확인). 앱의 실제 입력 칸은 정직한 버전과 같다.
+
+## 6. 실행 방법
+
+준비물: Flutter SDK(Dart 3.10 이상), Node.js 22 이상 25 미만.
 
 ```bash
+# 터미널 1 — 목업 서버
+cd mock_server
+npm ci            # json-server 0.17.4
+npm run reset     # db.json을 시연용 원본(db.seed.json)으로 되돌림
+npm start         # GET · POST · PATCH 허용 (읽기 전용: npm run start:readonly)
+
+# 터미널 2 — 저장소 루트
 flutter pub get
 flutter run -d chrome
 ```
 
-기본 데이터는 `mock_server/db.json`에 있고 ②에서 등록한 항목이 여기에 저장됩니다. 서버 주소와 실행 환경별 설정은 `lib/api.dart`를 참고하세요. 같은 Wi-Fi의 휴대폰: `flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080 --dart-define=API_BASE=http://<PC_IPv4>:3000`.
+| 실행 대상 | 서버 주소 | 설정 |
+|---|---|---|
+| Chrome · Windows · iOS 시뮬레이터 | `http://localhost:3000` | 기본값 |
+| Android 에뮬레이터 | `http://10.0.2.2:3000` | 기본값 |
+| 같은 Wi-Fi의 휴대폰 | `http://<PC_IPv4>:3000` | `--dart-define=API_BASE=http://<PC_IPv4>:3000` |
 
-테스트: `flutter test` (전망 계산 단위 테스트 4개 + 위젯 테스트 7개, 서버 없이 실행).
+상태 시연: `--dart-define=DEMO_STATE=loading` · `error` · `empty` · `rate-error`(④ 환율만 실패).
+확인 3종: `flutter analyze && flutter test && flutter build web` (테스트는 가짜 API를 써서 서버 없이 실행).
 
-상태 시연:
+## 7. 출처 · AI 사용 기록
 
-```bash
-flutter run -d chrome --dart-define=DEMO_STATE=loading
-flutter run -d chrome --dart-define=DEMO_STATE=error
-flutter run -d chrome --dart-define=DEMO_STATE=empty
-flutter run -d chrome --dart-define=DEMO_STATE=rate-error   # ④ 환율 API만 실패
-```
-
-## 평가용 자료
-
-- 앱 요약: `docs/finaci-app-summary-onepage-ko.md`
-- Wallet 현행 User Journey와 리뷰 연결: `docs/사용자여정.md`, `docs/wallet-user-journey-board-ko.png`
-- Fishbone + 5 Why: `docs/원인분석.md`, `docs/wallet-fishbone-5why-board-ko.png`
-- 디자인 가이드와 P01–P10: `docs/디자인가이드.md`, `docs/원칙카드.md`
-- AI 사용 기록과 학생 판단: `docs/prompt-log.md`, `docs/셀프논증.md`
-- 자가평가: `docs/자가평가.md`
-- 발표자료는 수업 템플릿의 본문 순서와 B1–B5를 따릅니다. 원칙별 카드와 화면별 요소 분석표는 템플릿 지시에 따라 부록을 복제했습니다. 제목은 Noto Serif KR, 본문은 Noto Sans KR입니다.
-
-## 예시 데이터의 일관성
-
-기준일은 2026-10-28, 목표일은 2027-02-28입니다. KRW 계좌 1,240,000원과 VND 계좌 7,500,000동을 예시 환율 1 KRW = 20 VND로 표현하면 현재 합산 예시는 1,615,000원입니다. 매월 원격 급여 VND 7,000,000, 가족 지원 VND 2,000,000, 한국 급여 KRW 380,000, 월세 KRW 375,000과 보험 KRW 75,000을 반영한 목표일 예시는 3,135,000원입니다.
-
-C 시나리오는 2월 25일 예정 급여가 7일 늦어 3월 4일 입금되는 경우입니다. 입금이 목표일을 넘기므로 2월 28일 예시는 2,755,000원으로 달라집니다. 이 숫자는 작성 단계에서 맞춘 고정 예시이며 앱은 환산·합산·예측 계산을 실행하지 않습니다. 변동 지출, 환전 수수료와 환율 변동은 제외합니다.
-
-## 앱스토어 비교 근거
-
-참조 앱: [Wallet — Apple App Store Korea](https://apps.apple.com/kr/app/wallet-%EA%B0%9C%EC%9D%B8-%EA%B8%88%EC%9C%B5/id1032467659). Review snapshot은 2026-10-28에 Apple KR/US/UK와 Google Play US에서 수집했습니다. 총 20개를 R01–R20으로 익명화하고, 각 store/지역/플랫폼/날짜/별점을 분리 기록했습니다. 서로 다른 지역과 플랫폼은 하나의 평점 분포로 합치지 않았습니다. 세부 수치와 제한은 `docs/wallet-review-notes.md`를 보세요.
-
-## 구현 범위
-
-- 기말 v2: Provider 공유 상태, Form 검증, json-server GET/POST(예정 항목 저장), 예정 항목 기반 목표일 전망 계산(고정 예시 환율), 공개 환율 API 참고 환산, 로딩·오류·빈 상태, 넓은 화면 배치, 접근성 라벨·동작 줄이기.
-- 제외 범위: Firebase, 로그인·결제, 은행 연동·송금·환전, AI API·금융 조언, 실제 개인정보. 변동 지출·환율 변화·수수료는 전망에 넣지 않는다.
-- 중간(c44c973) 범위는 GET만·계산 없음이었다. 무엇을 왜 바꿨는지는 [기말 설계 2장](docs/기말설계.md).
-- 자산: mascot은 앞선 finaci 프로젝트에서 복사한 파일입니다. 원 제작자와 라이선스는 확인되지 않았으므로 공개/상업 배포 전에 확인하세요.
-- Vercel(중간 배포, 읽기 전용이라 기말의 ② 저장은 403): 웹과 읽기 전용 json-server API를 같은 프로젝트에서 제공합니다. 2026-10-29 공개 URL과 GET 응답(200), POST/PUT/DELETE 거절(403)을 확인했습니다. 학생은 임시 프로젝트를 자신의 계정으로 수령했다고 확인했습니다. 재배포는 `scripts/prepare-vercel.ps1`로 빌드한 뒤 Vercel CLI에 로그인하여 `npx vercel --cwd mock_server --prod`로 진행합니다.
-
-## 발표와 시연
-
-- PowerPoint10장에는 MP4가 문서에 포함됩니다. PDF에서는 영상 링크를 사용합니다.
-- 최신 60초 영상은 로딩·오류/다시 시도 성공·전체 데이터 빈 상태·A/B/C/D·기간 필터 빈 상태·1280px 배치를 포함합니다. 지연/503/빈 배열은 녹화 중 GET 응답을 제어한 시험 조건이며 실제 서비스 장애가 아닙니다. [구간 안내](docs/video/데모구성.md)
-- 제품 대상은 다국가·다중 통화 이용자이며 VND/KRW는 시연 시나리오입니다. 빠른 기록에는 KRW/VND/USD/EUR/JPY 예시 선택이 있습니다.
-- 자연스러운6분 발표 대본: [한국어 대본](docs/발표대본.md)
-- 교수 관점의 평가와 한계: [평가 기록](docs/최종평가.md)
-
+- AI 규칙: [AGENTS.md](AGENTS.md). 기말 AI 기록: [docs/기말-prompt-log.md](docs/기말-prompt-log.md), 커밋 마지막 줄 `AI: 도구 / 받아들임 / 고침 / 버림`, 그 줄이 빠진 커밋의 보충: [docs/progress.md](docs/progress.md).
+- 참고 환율: [ExchangeRate-API 공개 엔드포인트](https://www.exchangerate-api.com/docs/free) (open.er-api.com). 응답 원문은 저장소에 넣지 않는다.
+- 비교 대상 앱 리뷰: [docs/wallet-review-notes.md](docs/wallet-review-notes.md) (중간고사 수집, 2026-10-28).
+- 글꼴: Noto Sans KR (`assets/fonts/NotoSansKR-VF.ttf`), SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
+- 자산: mascot 이미지(`assets/mascot/finaci-explaining.png`)는 앞선 finaci 프로젝트에서 복사했다. 원 제작자와 라이선스는 확인되지 않았다 — TODO(작성자).
+- 중간고사 자료(설계 원칙, 발표 대본, 자가평가): `docs/디자인가이드.md`, `docs/원칙카드.md`, `docs/발표대본.md`, `docs/자가평가.md`.
