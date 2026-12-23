@@ -219,7 +219,9 @@ class _SummaryCard extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: finaciMuted),
             ),
             const SizedBox(height: 12),
-            // Reduce Motion(동작 줄이기)을 켠 기기에서는 전환 애니메이션을 끈다.
+            // 왜 움직이나: 목표일을 바꾸면 숫자만 조용히 바뀌어 변화를 놓치기 쉬워서,
+            // 220ms 페이드로 '값이 새로 계산됐다'는 것만 알려 준다(정보가 아니라 변화 신호).
+            // Reduce Motion(동작 줄이기)을 켠 기기에서는 Duration.zero로 바로 바꾼다.
             AnimatedSwitcher(
               duration: reduceMotion
                   ? Duration.zero
